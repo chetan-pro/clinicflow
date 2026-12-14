@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { httpError, requestJson } from "./http.ts";
+import { httpError, requestJson, type Service } from "./http.ts";
 import type { ToolResult } from "./result.ts";
 
 const AuthStatus = z.enum(["approved", "pending", "denied"]);
@@ -18,12 +18,9 @@ export type PriorAuth = z.infer<typeof PriorAuth>;
 
 const PriorAuthStatus = z.object({ status: AuthStatus });
 
-/** Where the insurer's API is. timeoutMs is 10 seconds unless set. */
-export type PayerClient = { baseUrl: string; timeoutMs?: number };
-
 /** Asks the insurer if the plan covers a specialty or test. "Not eligible" is a normal answer, not an error. */
 export function checkEligibility(
-  payer: PayerClient,
+  payer: Service,
   input: { memberId: string; serviceType: string },
 ): Promise<ToolResult<Eligibility>> {
   return ask(payer, Eligibility, "/eligibility", input);
@@ -34,7 +31,7 @@ export function checkEligibility(
  * This creates a request at the insurer, so it takes an idempotency key: sending it twice makes one request.
  */
 export function checkPriorAuth(
-  payer: PayerClient,
+  payer: Service,
   input: { memberId: string; testCode: string; idempotencyKey: string },
 ): Promise<ToolResult<PriorAuth>> {
   return ask(payer, PriorAuth, "/prior-auth", input);
@@ -42,16 +39,16 @@ export function checkPriorAuth(
 
 /** Looks up a request that was pending. It changes nothing. */
 export function getPriorAuthStatus(
-  payer: PayerClient,
+  payer: Service,
   authId: string,
 ): Promise<ToolResult<z.infer<typeof PriorAuthStatus>>> {
   return ask(payer, PriorAuthStatus, `/prior-auth/${encodeURIComponent(authId)}`);
 }
 
-async function ask<T>(payer: PayerClient, answer: z.ZodType<T>, path: string, body?: object): Promise<ToolResult<T>> {
+async function ask<T>(payer: Service, answer: z.ZodType<T>, path: string, body?: object): Promise<ToolResult<T>> {
   const res = await requestJson(
     payer.baseUrl + path,
-    payer.timeoutMs ?? 10_000,
+    payer.timeoutMs,
     body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
   );
   if (res.ok) return { ok: true, data: answer.parse(res.data) };

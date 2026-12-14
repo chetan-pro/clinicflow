@@ -14,7 +14,7 @@ export type FhirClient = {
   search(type: string, params: SearchParams, options?: { allPages?: boolean }): Promise<ToolResult<unknown[]>>;
 };
 
-export function createFhirClient(baseUrl: string, timeoutMs = 10_000): FhirClient {
+export function createFhirClient(baseUrl: string, timeoutMs?: number): FhirClient {
   return {
     async search(type, params, { allPages = false } = {}) {
       const resources: unknown[] = [];

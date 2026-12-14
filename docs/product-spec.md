@@ -94,7 +94,7 @@ The agent works through fourteen tools: nine for specialist referrals and five m
 | `book_appointment` | Creates a FHIR Appointment for the chosen slot | Yes | Yes |
 | `draft_message` | Writes the confirmation message to the patient | No | No |
 | `send_message` | Sends the message through the mock messaging service | Yes | Yes |
-| `request_missing_info` | Drafts and sends a request to the referring clinic | Yes | Yes |
+| `request_missing_info` | Sends the approved request for missing details to the referring doctor | Yes | Yes |
 
 **Tools for test orders**
 

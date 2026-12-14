@@ -56,6 +56,11 @@ services:
     init: true # passes the stop signal on, so the container stops at once
     working_dir: /app
     command: ["node", "apps/mock-services/src/index.ts"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://clinicflow:clinicflow@postgres:5432/clinicflow
     ports:
       - "127.0.0.1:4000:4000"
     volumes:

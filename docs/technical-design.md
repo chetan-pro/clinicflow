@@ -69,8 +69,8 @@ type ToolResult<T> =
 | `find_slots` | `specialty`, `location?`, `from`, `to` | The 5 earliest free slots: `slotId`, start, practitioner, location | `NO_SLOTS`, `FHIR_UNAVAILABLE` |
 | `book_appointment` | `slotId`, `patientFhirId`, `reason`, `serviceRequestId?`, `idempotencyKey` | `appointmentId` | `SLOT_TAKEN`, `FHIR_UNAVAILABLE` |
 | `draft_message` | Patient, booking, `prepText?` | `text` | `SCHEMA_INVALID` |
-| `send_message` | `recipientFhirId`, `text`, `idempotencyKey` | `messageId` | `RECIPIENT_NOT_ON_RECORD` |
-| `request_missing_info` | `referrerFhirId`, `missingFields`, `idempotencyKey` | `messageId` | `RECIPIENT_NOT_ON_RECORD` |
+| `send_message` | `recipientFhirId` (a patient), `text`, `idempotencyKey` | `messageId` | `RECIPIENT_NOT_ON_RECORD`, `MESSAGING_UNAVAILABLE` |
+| `request_missing_info` | `recipientFhirId` (a doctor), `text`, `idempotencyKey` | `messageId` | `RECIPIENT_NOT_ON_RECORD`, `MESSAGING_UNAVAILABLE` |
 | `lookup_test` | `testNameAsWritten` | `testCode`, name, type, `needsPriorAuth`, `homeCollection` | `NOT_IN_CATALOG` |
 | `get_prep_instructions` | `testCode` | `text` (verbatim from the catalog), or `null` if no preparation is needed | `NOT_IN_CATALOG` |
 | `check_prior_auth` | `memberId`, `testCode`, `idempotencyKey` | `required`; if true, also `status` (approved, pending, denied) and `authId` | `MEMBER_NOT_FOUND`, `PAYER_UNAVAILABLE` |
@@ -81,12 +81,14 @@ type ToolResult<T> =
 
 - For a test order, `book_appointment` first creates the FHIR `ServiceRequest` and links the appointment to it. The request keeps `testNameAsWritten`, so details such as "left knee" are not lost.
 - Errors marked retryable (`FHIR_UNAVAILABLE`, `PAYER_UNAVAILABLE`, `SLOT_TAKEN`) are retried; all others go straight to the failure path.
-- Any tool can also return `FHIR_REJECTED` or `PAYER_REJECTED` when the server refuses the request. It is not retryable, because the same request would be refused again.
+- Any tool can also return `FHIR_REJECTED`, `PAYER_REJECTED` or `MESSAGING_REJECTED` when the server refuses the request. It is not retryable, because the same request would be refused again.
 - "Not eligible" and "denied" are normal answers (`ok: true`), not errors. The run has a path for each.
 - When the note has no insurance member ID, the run uses the one on the patient's FHIR record. If that is missing too, it asks the referrer.
 - Error messages never contain patient details, because they end up in logs.
 - `find_slots` takes dates, not urgency. The step that calls it turns urgency into a date range.
-- `send_message` and `send_result_to_orderer` only accept a recipient already on record in FHIR, never an address from the note.
+- Every tool that sends takes the FHIR ID of a person, never a phone number or email, and reads the contact from their record. Patients are reached by phone and doctors by email.
+- The doctor's FHIR ID comes from `findSendingDoctor`, a lookup in code that is not offered to the model. The name and the clinic in the note must both match exactly one doctor on record. If not, the run goes to the coordinator.
+- `draftMissingInfoRequest` writes the request for missing details from a fixed template. The coordinator reviews that text, and `request_missing_info` sends exactly what they approved.
 
 **How `search_patient` scores a match**
 
@@ -103,7 +105,7 @@ People below 0.6 are left out, so two of the three main details must agree. The 
 
 ## Mock service APIs
 
-One small mock service (`apps/mock-services`, port 4000) stands in for the insurance payer and the messaging provider. The payer part is built; messages and `X-Fault` come later. Its behaviour is fixed by simple rules, so eval results are repeatable.
+One small mock service (`apps/mock-services`, port 4000) stands in for the insurance payer and the messaging provider. `X-Fault` is not built yet. Its behaviour is fixed by simple rules, so eval results are repeatable.
 
 | Method and path | Request | Response |
 | --- | --- | --- |
@@ -120,7 +122,7 @@ One small mock service (`apps/mock-services`, port 4000) stands in for the insur
 - MRI and CT always need prior approval. A member ID ending in `5` gets `pending` first, then `approved` on the next check. One ending in `8` is `denied`.
 - The same idempotency key always gives the same `authId`, so a repeated request does not create a second one.
 - A member ID ending in `9` returns HTTP 503, to test retries.
-- Messages are written to an `outbox` table in Postgres and never sent anywhere. Evals read them back with `GET /messages`.
+- Messages are written to the `mock.outbox` table in Postgres and never sent anywhere. A repeated idempotency key returns the first message's ID. The same key with a different message is refused (HTTP 409). Evals read them back with `GET /messages`.
 - An `X-Fault` header (`latency`, `error`, `timeout`) lets tests inject failures on any call.
 
 ## Synthetic clinic data

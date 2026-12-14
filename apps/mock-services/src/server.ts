@@ -1,8 +1,11 @@
 import { createHash } from "node:crypto";
 import fastify from "fastify";
 import { z } from "zod";
+import { type Db, listMessages, saveMessage } from "./outbox.ts";
 
-// A stand-in for the insurance company. The answer depends only on the member ID, so every run and
+// A stand-in for the insurance company and the messaging provider.
+//
+// Insurance: the answer depends only on the member ID, so every run and
 // every eval gets the same result:
 //   not "CF" and 6 digits   unknown member (404)
 //   ends in 0               not eligible
@@ -10,16 +13,22 @@ import { z } from "zod";
 //   ends in 8               prior approval is denied
 //   ends in 9               the insurer is down (503)
 //   anything else           eligible, and approved at once
-// It keeps nothing in memory, so a restart changes nothing.
+//
+// Messages: saved in Postgres and never sent to anyone.
+//
+// Nothing is kept in memory, so a restart changes nothing.
 
 const Text = z.string().trim().min(1);
 const EligibilityRequest = z.object({ memberId: Text, serviceType: Text });
 const PriorAuthRequest = z.object({ memberId: Text, testCode: Text, idempotencyKey: Text });
 
+const MessageRequest = z.object({ to: Text, text: Text.max(2000), idempotencyKey: Text });
+const MessageQuery = z.object({ to: Text });
+
 const isKnown = (memberId: string) => /^CF\d{6}$/.test(memberId);
 const needsPriorAuth = (testCode: string) => /^(MRI|CT)-/.test(testCode);
 
-export function buildServer() {
+export function buildServer(db: Db) {
   const app = fastify();
 
   app.setErrorHandler((error, _request, reply) => {
@@ -52,6 +61,14 @@ export function buildServer() {
     if (!memberId) return reply.code(404).send({ error: "Unknown prior approval" });
     return reply.send({ status: statusFor(memberId, "later check") });
   });
+
+  app.post("/messages", async (request, reply) => {
+    const messageId = await saveMessage(db, MessageRequest.parse(request.body));
+    if (messageId === null) return reply.code(409).send({ error: "This key was used for a different message" });
+    return { messageId };
+  });
+
+  app.get("/messages", async (request) => ({ messages: await listMessages(db, MessageQuery.parse(request.query).to) }));
 
   return app;
 }

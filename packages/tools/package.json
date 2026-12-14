@@ -5,8 +5,10 @@
   "type": "module",
   "exports": {
     "./catalog": "./src/catalog.ts",
+    "./doctors": "./src/doctors.ts",
     "./fhir": "./src/fhir.ts",
     "./intake": "./src/intake.ts",
+    "./messages": "./src/messages.ts",
     "./patients": "./src/patients.ts",
     "./payer": "./src/payer.ts",
     "./slots": "./src/slots.ts"
