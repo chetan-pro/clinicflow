@@ -6,8 +6,11 @@
   "exports": {
     "./config": "./src/config.ts",
     "./draft": "./src/draft.ts",
+    "./engine": "./src/engine.ts",
     "./extract": "./src/extract.ts",
-    "./model": "./src/model.ts"
+    "./model": "./src/model.ts",
+    "./referral": "./src/referral.ts",
+    "./run": "./src/run.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

@@ -10,6 +10,23 @@ A referral run moves through nine fixed states and pauses for the coordinator be
 
 When the coordinator picks a patient, the run continues from eligibility. Run statuses in Postgres: `running`, `awaiting_approval`, `awaiting_info`, `handed_over`, `rejected`, `done`.
 
+**How it works** (`packages/agent/src/`: `run.ts`, `referral.ts`, `engine.ts`)
+
+- A run is plain data. It is saved after every step, so another process can pick it up after a crash. At most the last step is done twice, and the idempotency keys make that harmless.
+- Steps that change data read only the approved proposal. Without one they stop with an error.
+- Every proposal has a number, and a decision must name it. A decision on an old or already decided proposal is refused.
+- If the approved slot is gone, the run finds another one and asks again.
+
+**Rules for each choice**
+
+| Choice | Rule |
+| --- | --- |
+| Which patient | Used without asking only if one candidate scores 0.9 or more, no other scores 0.75 or more, and the member IDs don't conflict. Otherwise the coordinator picks, or says it is a new patient |
+| Nobody found | The booking proposal says that a new record will be created, so one approval covers both |
+| Which dates | `soon`: today and the next 7 days. `routine`: the next 14 days. In the clinic's time zone |
+| Which slot | The earliest, at the place the note asks for. If that place is full, anywhere, with a remark to the coordinator |
+| Not eligible, unknown sender, no slots | `handed_over`, with the reason |
+
 ## State machine: test order
 
 A test-order run pauses twice, once for the coordinator's approval and once for the report, which can arrive days later.
@@ -248,7 +265,9 @@ The coordinator works from two server-rendered pages: a queue of runs waiting fo
 | Action | What happens |
 | --- | --- |
 | Approve | The run continues and books and sends as proposed |
-| Edit and approve | The coordinator changes the slot or the message, then the run continues with the change |
+| Edit and approve | The coordinator changes the message, and exactly that text is sent |
+| Change the slot | The run drafts a new message for the new time and asks again, because the old message names the old time |
+| Pick the patient | The run continues with that patient, or with a new one |
 | Reject | The run closes with the reason given |
 | Take over | The run is marked as handled by a person; the agent does nothing more |
 
@@ -282,7 +301,7 @@ Each step uses the cheapest model that does it well, model names live in config 
 
 | Limit | Value |
 | --- | --- |
-| Steps per run | 12 |
+| Steps without a person's decision in between | 12 |
 | Model call timeout | 30 seconds |
 | Tool call timeout | 10 seconds |
 | Retries for retryable errors | 3, with backoff of 0.5, 1 and 2 seconds |

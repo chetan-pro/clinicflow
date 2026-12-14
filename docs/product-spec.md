@@ -109,7 +109,7 @@ The agent works through fourteen tools: nine for specialist referrals and five m
 **Agent requirements:**
 
 - Every model output that feeds a tool is validated against a schema (Zod). An invalid output is retried once, then sent to a human.
-- A run stops after 12 steps or when it hits its cost budget, and hands over to a human.
+- A run stops after 12 steps without a person's decision in between, or when it hits its cost budget, and hands over to a human.
 - When the agent is unsure (two possible patients, unclear specialty), it asks the coordinator instead of guessing.
 - A run can pause for approval and resume later without repeating finished steps.
 - Every run writes a full audit record: inputs, each tool call, each approval and the final result.

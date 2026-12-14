@@ -24,6 +24,11 @@ It is built the way a production agent team would build it: tool calling inside 
   - [x] Mock insurer and mock messaging service
   - [ ] All 14 tools (all built; `extract_referral` and `draft_message` still have to be run against a real model)
 - [ ] Week 2: agent state machines, approval pause and resume, audit log, approval screen
+  - [x] Specialist referral: from the note to a booked visit, with approval, retries and crash recovery
+  - [ ] Test order: prior approval, preparation text and the report
+  - [ ] Slot choice by the model with tool calling (the earliest slot is used for now)
+  - [ ] Runs, approvals and audit log in Postgres; queue and worker
+  - [ ] API and approval screen
 - [ ] Week 3: 120-case eval suite and the CI release gate
 - [ ] Week 4: tracing, dashboard, online evals, 500-run replay, write-up
 
@@ -171,7 +176,7 @@ clinicflow/
   apps/
     mock-services/      stand-ins for the insurer and the messaging provider
   packages/
-    agent/              model adapter for OpenAI and Anthropic, and the two tools that use it
+    agent/              state machine for referrals, model adapter, and the two tools that use a model
     tools/              intake schemas, missing-field check and the 12 tools that need no model
   data/
     catalog/            the 12 tests that can be ordered
@@ -194,7 +199,7 @@ clinicflow/
     worker/         BullMQ worker that runs the agent
     console/        server-rendered approval pages
   packages/
-    agent/          state machines
+    agent/          the test order state machine
     evals/          eval runner, scorers, baseline
     telemetry/      OpenTelemetry setup and PII masking
   data/

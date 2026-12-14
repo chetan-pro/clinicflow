@@ -48,6 +48,7 @@ const FIELD_LABELS: Record<string, string> = {
   "patient.givenName": "the patient's first name",
   "patient.familyName": "the patient's family name",
   "patient.birthDate": "the patient's date of birth",
+  "patient.insuranceMemberId": "the patient's insurance member ID",
   "referringDoctor.name": "your full name",
   "referringDoctor.clinic": "the name of your clinic",
   "orderingDoctor.name": "your full name",

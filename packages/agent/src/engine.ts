@@ -1,0 +1,69 @@
+import { setTimeout as sleep } from "node:timers/promises";
+import type { Model, ModelCall } from "./model.ts";
+import { referralSteps, type Services } from "./referral.ts";
+import type { Run } from "./run.ts";
+
+const MAX_STEPS = 12; // without a person's decision in between
+const MAX_TOKENS = 50_000; // for the whole run
+const RETRY_AFTER_MS = [500, 1_000, 2_000];
+
+export type Engine = Omit<Services, "model"> & {
+  connectModel: (onCall: (call: ModelCall) => void) => Model;
+  save: (run: Run) => Promise<void>;
+  logError: (runId: string, error: unknown) => void;
+  wait?: (ms: number) => Promise<unknown>; // only tests set this
+};
+
+/**
+ * Does one step after another until the run ends or needs a person. The run is saved after every step, so after a
+ * crash this can be called again with the last saved run. At most the last step is done twice, and the
+ * idempotency keys make that harmless.
+ */
+export async function continueRun(run: Run, engine: Engine): Promise<Run> {
+  while (run.status === "running") {
+    run = await doStep(run, engine);
+    await engine.save(run);
+  }
+  return run;
+}
+
+async function doStep(run: Run, engine: Engine): Promise<Run> {
+  if (run.stepsSinceDecision >= MAX_STEPS) return { ...run, ...stop(run, "TOO_MANY_STEPS", `More than ${MAX_STEPS} steps`) };
+  if (run.tokensUsed >= MAX_TOKENS) return { ...run, ...stop(run, "TOO_MANY_TOKENS", `More than ${MAX_TOKENS} tokens`) };
+
+  let tokens = 0;
+  const model = engine.connectModel((call) => (tokens += call.inputTokens + call.outputTokens));
+  const finish = (result: string, change: Partial<Run>): Run => ({
+    ...run,
+    ...change,
+    stepsSinceDecision: run.stepsSinceDecision + 1,
+    tokensUsed: run.tokensUsed + tokens,
+    history: [...run.history, { at: engine.now().toISOString(), event: run.step, result }],
+  });
+
+  try {
+    for (let attempt = 0; ; attempt++) {
+      const result = await referralSteps[run.step](run, { ...engine, model });
+      if (result.ok) {
+        const { event, ...change } = result.data;
+        return finish(event ?? change.outcome?.code ?? "ok", change);
+      }
+      const { code, message, retryable } = result.error;
+      const delay = RETRY_AFTER_MS[attempt];
+      if (!retryable || delay === undefined) {
+        return finish(code, stop(run, code, message));
+      }
+      await (engine.wait ?? sleep)(delay);
+    }
+  } catch (error) {
+    // A bug must not leave the run stuck. A person gets it, and the log gets the details.
+    engine.logError(run.id, error);
+    return finish("UNEXPECTED_ERROR", stop(run, "UNEXPECTED_ERROR", `Something broke in the step "${run.step}"`));
+  }
+}
+
+/** Hands the run to a person. They must know if a visit was already booked, or they might book a second one. */
+const stop = (run: Run, code: string, message: string): Partial<Run> => ({
+  status: "handed_over",
+  outcome: { code, message: run.appointmentId ? `The visit is already booked. ${message}` : message },
+});
