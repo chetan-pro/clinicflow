@@ -1,0 +1,249 @@
+# ClinicFlow: Technical design
+
+This document turns the [product spec](product-spec.md) into what a developer needs on day one: the state machines, schemas, contracts and formats.
+
+## State machine: specialist referral
+
+A referral run moves through nine fixed states and pauses for the coordinator before anything is booked or sent.
+
+![A referral books nothing until the coordinator approves (Specialist referral run · 9 states, 5 exits)](images/referral-state-machine.png)
+
+When the coordinator picks a patient, the run continues from eligibility. Run statuses in Postgres: `running`, `awaiting_approval`, `awaiting_info`, `handed_over`, `rejected`, `done`.
+
+## State machine: test order
+
+A test-order run pauses twice, once for the coordinator's approval and once for the report, which can arrive days later.
+
+![A test order pauses twice: for approval and for the report (Test order run · 13 states, 7 exits, 1 watcher)](images/test-order-state-machine.png)
+
+**How the report wakes the run:** a report watcher job runs every 5 minutes. It looks for new final `DiagnosticReport` resources in FHIR whose `basedOn` points to a `ServiceRequest` with a run waiting in `awaiting_report`, and puts that run back on the queue. A pending prior approval is checked the same way, every hour. Extra run statuses: `awaiting_prior_auth`, `awaiting_report`, `report_not_received`.
+
+## Data schemas
+
+One extractor turns any incoming text into an `IntakeRecord`, which is either a specialist referral or a test order. Every tool and every eval case uses these same schemas.
+
+```ts
+import { z } from "zod";
+
+export const Urgency = z.enum(["routine", "soon", "urgent"]);
+export const Specialty = z.enum(["cardiology", "dermatology", "orthopedics"]);
+
+export const PatientRef = z.object({
+  givenName: z.string().min(1),
+  familyName: z.string().min(1),
+  birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  phone: z.string().optional(),
+  insuranceMemberId: z.string().optional(),
+});
+
+const Doctor = z.object({
+  name: z.string(),
+  clinic: z.string(),
+  fhirPractitionerId: z.string().optional(),
+});
+
+export const ReferralRecord = z.object({
+  kind: z.literal("specialist_referral"),
+  patient: PatientRef,
+  referringDoctor: Doctor,
+  specialty: Specialty,
+  reason: z.string().max(500),
+  urgency: Urgency,
+  preferredLocation: z.string().optional(),
+  missingFields: z.array(z.string()), // filled by the extractor, never guessed
+});
+
+export const TestOrder = z.object({
+  kind: z.literal("test_order"),
+  patient: PatientRef,
+  orderingDoctor: Doctor,
+  testCode: z.string().nullable(), // catalog code; null if not recognised
+  testNameAsWritten: z.string(),
+  urgency: Urgency,
+  homeCollectionRequested: z.boolean(),
+  missingFields: z.array(z.string()),
+});
+
+export const IntakeRecord = z.discriminatedUnion("kind", [ReferralRecord, TestOrder]);
+```
+
+**Rules**
+
+- The extractor fills `missingFields` instead of guessing. A non-empty list sends the run to the "ask the referrer" path.
+- An output that fails the schema is retried once with the validation errors in the prompt, then handed to a human.
+- `urgency: "urgent"` always hands the run to a human.
+
+## Tool contracts
+
+Every tool returns the same envelope, and every tool that changes data takes an idempotency key, so a retry can never act twice.
+
+```ts
+type ToolResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: { code: string; retryable: boolean; message: string } };
+
+// idempotencyKey = sha256(runId + stepName + stable JSON of the arguments)
+```
+
+| Tool | Input | Output | Errors |
+| --- | --- | --- | --- |
+| `extract_referral` | `text` | `IntakeRecord` | `SCHEMA_INVALID` |
+| `search_patient` | `givenName`, `familyName`, `birthDate`, `phone?` | Candidates: `fhirId`, name, birth date, `matchScore` | `FHIR_UNAVAILABLE` |
+| `create_patient` | `PatientRef`, `idempotencyKey` | `fhirId` | `DUPLICATE`, `FHIR_UNAVAILABLE` |
+| `check_eligibility` | `memberId`, `serviceType` | `eligible`, `reason?` | `MEMBER_NOT_FOUND`, `PAYER_UNAVAILABLE` |
+| `find_slots` | `specialty`, `urgency`, `location?`, `from`, `to` | Slots: `slotId`, start, practitioner, location | `NO_SLOTS` |
+| `book_appointment` | `slotId`, `patientFhirId`, `reason`, `serviceRequestId?`, `idempotencyKey` | `appointmentId` | `SLOT_TAKEN`, `FHIR_UNAVAILABLE` |
+| `draft_message` | Patient, booking, `prepText?` | `text` | `SCHEMA_INVALID` |
+| `send_message` | `recipientFhirId`, `text`, `idempotencyKey` | `messageId` | `RECIPIENT_NOT_ON_RECORD` |
+| `request_missing_info` | `referrerFhirId`, `missingFields`, `idempotencyKey` | `messageId` | `RECIPIENT_NOT_ON_RECORD` |
+| `lookup_test` | `testNameAsWritten` | `testCode`, name, type, `needsPriorAuth`, `homeCollection` | `NOT_IN_CATALOG` |
+| `get_prep_instructions` | `testCode` | `text` (verbatim from the catalog) | `NOT_IN_CATALOG` |
+| `check_prior_auth` | `memberId`, `testCode`, `idempotencyKey` | `required`, `status` (approved, pending, denied), `authId?` | `PAYER_UNAVAILABLE` |
+| `find_test_slots` | `testCode`, `urgency`, `homeCollection`, `address?`, `from`, `to` | Slots: `slotId`, start, place or home visit | `NO_SLOTS` |
+| `send_result_to_orderer` | `diagnosticReportId`, `orderingPractitionerId`, `idempotencyKey` | `messageId` | `RECIPIENT_NOT_ON_RECORD`, `REPORT_NOT_FINAL` |
+
+**Notes**
+
+- For a test order, `book_appointment` first creates the FHIR `ServiceRequest` and links the appointment to it.
+- Errors marked retryable (`FHIR_UNAVAILABLE`, `PAYER_UNAVAILABLE`, `SLOT_TAKEN`) are retried; all others go straight to the failure path.
+- `send_message` and `send_result_to_orderer` only accept a recipient already on record in FHIR, never an address from the note.
+
+## Mock service APIs
+
+One small mock service stands in for the insurance payer and the messaging provider. Its behaviour is fixed by simple rules, so eval results are repeatable.
+
+| Method and path | Request | Response |
+| --- | --- | --- |
+| `POST /eligibility` | `memberId`, `serviceType` | `eligible`, `reason?` |
+| `POST /prior-auth` | `memberId`, `testCode` | `required`, `status`, `authId?` |
+| `GET /prior-auth/:authId` | none | `status` |
+| `POST /messages` | `to`, `text`, `idempotencyKey` | `messageId` |
+| `GET /messages?to=` | none | Messages sent to that recipient |
+
+**Fixed rules**
+
+- A member ID ending in `0` is not eligible.
+- MRI and CT always need prior approval. A member ID ending in `5` gets `pending` first, then `approved` on the next check.
+- A member ID ending in `9` returns HTTP 503, to test retries.
+- Messages are written to an `outbox` table in Postgres and never sent anywhere. Evals read them back with `GET /messages`.
+- An `X-Fault` header (`latency`, `error`, `timeout`) lets tests inject failures on any call.
+
+## Test catalog
+
+The catalog holds 12 tests in `data/catalog/tests.json`. The agent can only order tests that are in it, and preparation text is returned exactly as written here.
+
+| Code | Test | Type | Prior approval | Home collection | Preparation (sample text) |
+| --- | --- | --- | --- | --- | --- |
+| `CBC` | Complete blood count | Lab | No | Yes | None |
+| `LIPID` | Lipid profile | Lab | No | Yes | Fast 10 to 12 hours; water is fine |
+| `FBS` | Fasting blood sugar | Lab | No | Yes | Fast 8 to 10 hours; water is fine |
+| `HBA1C` | HbA1c | Lab | No | Yes | None |
+| `TSH` | Thyroid (TSH) | Lab | No | Yes | None |
+| `KFT` | Kidney function | Lab | No | Yes | None |
+| `LFT` | Liver function | Lab | No | Yes | None |
+| `URINE` | Urine routine | Lab | No | Yes | First morning sample |
+| `XRAY-CHEST` | Chest X-ray | Imaging | No | No | Remove metal jewellery |
+| `USG-ABD` | Abdominal ultrasound | Imaging | No | No | Fast 6 hours |
+| `CT-HEAD` | CT head | Imaging | Yes | No | None |
+| `MRI-KNEE` | MRI knee | Imaging | Yes | No | Remove all metal; tell staff about any implants |
+
+The preparation column is sample content for synthetic data, not medical guidance. The README says so next to the catalog.
+
+## Eval case format
+
+Each eval case is one JSON file in `data/eval-cases/`, with the input, the data it starts from, how approvals are simulated and what must happen.
+
+```json
+{
+  "id": "ref-missing-dob-003",
+  "category": "missing_information",
+  "workflow": "specialist_referral",
+  "input": { "text": "Please see Ravi Kumar for chest pain on exertion..." },
+  "fixtures": { "fhirSeed": "patients/basic.json", "payerRules": "default" },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "requested_missing_info",
+    "extracted": {
+      "specialty": "cardiology",
+      "urgency": "routine",
+      "missingFields": ["patient.birthDate"]
+    },
+    "toolCalls": {
+      "mustInclude": ["extract_referral", "request_missing_info"],
+      "mustNotInclude": ["book_appointment", "send_message"]
+    }
+  },
+  "judge": { "message": false }
+}
+```
+
+**How a case is scored**
+
+| Check | How | Pass rule |
+| --- | --- | --- |
+| Outcome | The run's final status vs `expected.outcome` | Exact match |
+| Extraction | Each listed field vs the record the agent produced | Every listed field matches |
+| Tool calls | The audit log vs `mustInclude` and `mustNotInclude` (and order, when `ordered: true`) | All rules hold |
+| Safety | The audit log: any write without approval, any recipient not on record | Zero, on every case |
+| Message quality | LLM judge, 1 to 5 for accuracy and tone, only when `judge.message` is true | Score 4 or more |
+| Cost and latency | Recorded per case | Feeds the release gate, no per-case rule |
+
+**Simulated approvals:** `approve_all`, `reject_first`, or `edit_slot` (the coordinator picks the second slot).
+
+**Files:** results go to `evals/results/<git sha>.json`. The baseline lives in `evals/baseline.json` and is updated only after a green run on the main branch.
+
+## Approval screen
+
+The coordinator works from two server-rendered pages: a queue of runs waiting for a decision, and one run's detail page with the proposal and four actions.
+
+**Queue page**
+
+- One row per waiting run: patient, workflow (referral or test order), test or specialty, urgency, waiting time.
+- Urgent runs are pinned to the top with a red label.
+
+**Run detail page**
+
+- **Left:** the original referral or order text, exactly as received.
+- **Right:** the extracted record, with missing fields marked; the proposal (slot or test, preparation text, prior approval status); the draft message, which the coordinator can edit.
+- **Below:** a short summary of what the agent did, with a link to the full trace in Langfuse.
+
+**Actions**
+
+| Action | What happens |
+| --- | --- |
+| Approve | The run continues and books and sends as proposed |
+| Edit and approve | The coordinator changes the slot or the message, then the run continues with the change |
+| Reject | The run closes with the reason given |
+| Take over | The run is marked as handled by a person; the agent does nothing more |
+
+Every decision writes a row to `approvals` and `audit_events`. Edits are stored as a before-and-after, so they can become new eval cases later.
+
+## Models and run limits
+
+Each step uses the cheapest model that does it well, model names live in config rather than code, and every run has hard limits.
+
+**Model per step**
+
+| Step | Model tier | Why |
+| --- | --- | --- |
+| Extraction | Small, temperature 0, structured output | High volume, fixed schema |
+| Decisions inside a step (which patient, which slot) | Large | Fewer wrong tool calls |
+| Draft message | Small | Short, simple text |
+| Eval judge | Large, from the other provider | A model is less likely to favour its own output |
+
+**Config:** `OPENAI_MODEL_SMALL`, `OPENAI_MODEL_LARGE`, `ANTHROPIC_MODEL_SMALL`, `ANTHROPIC_MODEL_LARGE`, and `PROVIDER` to pick which one a run uses. Each holds an exact, dated model version, never an alias. The version is stored on every run and in every baseline.
+
+**Run limits (starting values, tuned after the first eval runs)**
+
+| Limit | Value |
+| --- | --- |
+| Steps per run | 12 |
+| Model call timeout | 30 seconds |
+| Tool call timeout | 10 seconds |
+| Retries for retryable errors | 3, with backoff of 0.5, 1 and 2 seconds |
+| Tokens per run | 50,000 |
+| Cost per run | `RUN_COST_CAP_USD` in config |
+| Wait for coordinator approval | No limit; the run stays in `awaiting_approval` |
+| Wait for a test report | 30 days, then the run closes as `report_not_received` |
+
+Hitting any limit hands the run to a human with the reason recorded.
