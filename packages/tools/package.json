@@ -8,11 +8,13 @@
     "./catalog": "./src/catalog.ts",
     "./doctors": "./src/doctors.ts",
     "./fhir": "./src/fhir.ts",
+    "./http": "./src/http.ts",
     "./intake": "./src/intake.ts",
     "./messages": "./src/messages.ts",
     "./patients": "./src/patients.ts",
     "./payer": "./src/payer.ts",
     "./reports": "./src/reports.ts",
+    "./result": "./src/result.ts",
     "./slots": "./src/slots.ts"
   },
   "dependencies": {

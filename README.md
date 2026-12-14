@@ -22,7 +22,7 @@ It is built the way a production agent team would build it: tool calling inside 
   - [x] Synthetic clinic: 20 patients, 9 doctors and their free slots
   - [x] 24 synthetic notes with their correct answers (more will come with the eval cases)
   - [x] Mock insurer and mock messaging service
-  - [ ] All 14 tools (12 built; left: `extract_referral` and `draft_message`, the two that use a model)
+  - [ ] All 14 tools (all built; `extract_referral` and `draft_message` still have to be run against a real model)
 - [ ] Week 2: agent state machines, approval pause and resume, audit log, approval screen
 - [ ] Week 3: 120-case eval suite and the CI release gate
 - [ ] Week 4: tracing, dashboard, online evals, 500-run replay, write-up
@@ -145,6 +145,8 @@ The first start downloads the Docker images, so it takes longer than later ones.
 | Redis | `localhost:6380` |
 | Mock insurer and messages | `http://localhost:4000` |
 
+To use a real model, copy `.env.example` to `.env` and add your own key for OpenAI or Anthropic.
+
 Postgres and Redis use these ports so they don't clash with copies you may already run on the usual ones. All of them accept connections from your own computer only.
 
 | Command | What it does |
@@ -153,7 +155,8 @@ Postgres and Redis use these ports so they don't clash with copies you may alrea
 | `npm run infra:down` | Stop them and keep the data |
 | `npm run seed` | Load the synthetic patients, doctors and slots; safe to run again |
 | `npm run typecheck` | Check the TypeScript types |
-| `npm test` | Run the unit tests |
+| `npm test` | Run the unit tests; no API key needed |
+| `npm run try:extraction` | Read all 24 notes with a real model and compare with the correct answers; needs `.env` and costs money |
 
 **Planned:** `docker compose up` will start the whole system, with the approval console at `http://localhost:3000` and the Langfuse dashboard at `http://localhost:3001`. `npm run evals` will run the eval suite.
 
@@ -168,7 +171,8 @@ clinicflow/
   apps/
     mock-services/      stand-ins for the insurer and the messaging provider
   packages/
-    tools/              intake schemas, missing-field check and the tools built so far
+    agent/              model adapter for OpenAI and Anthropic, and the two tools that use it
+    tools/              intake schemas, missing-field check and the 12 tools that need no model
   data/
     catalog/            the 12 tests that can be ordered
     fhir/               the synthetic clinic: patients, doctors, places
@@ -190,8 +194,7 @@ clinicflow/
     worker/         BullMQ worker that runs the agent
     console/        server-rendered approval pages
   packages/
-    agent/          state machines, prompts, model adapter
-    tools/          the remaining 2 tools
+    agent/          state machines
     evals/          eval runner, scorers, baseline
     telemetry/      OpenTelemetry setup and PII masking
   data/

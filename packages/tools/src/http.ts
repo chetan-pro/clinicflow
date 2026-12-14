@@ -19,7 +19,7 @@ export async function requestJson(url: string, timeoutMs = 10_000, init: Request
  * Turns a failed request into a tool error. A busy, broken or silent server may recover, so that is retryable.
  * The message carries only the status: addresses and bodies hold patient details and must not reach logs.
  */
-export function httpError(service: "FHIR" | "PAYER" | "MESSAGING", status: number | null): ToolResult<never> {
+export function httpError(service: "FHIR" | "PAYER" | "MESSAGING" | "MODEL", status: number | null): ToolResult<never> {
   if (status === null || status >= 500 || status === 429) {
     const reason = status === null ? "no answer" : `it answered ${status}`;
     return {

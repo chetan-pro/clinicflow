@@ -15,7 +15,8 @@
     "infra:down": "docker compose down",
     "seed": "node infra/seed-fhir.ts",
     "typecheck": "tsc --noEmit",
-    "test": "node --test \"{apps,packages}/**/*.test.ts\""
+    "test": "node --test \"{apps,packages}/**/*.test.ts\"",
+    "try:extraction": "node --env-file=.env packages/agent/try-extraction.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",

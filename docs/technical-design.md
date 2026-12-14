@@ -62,13 +62,13 @@ type ToolResult<T> =
 
 | Tool | Input | Output | Errors |
 | --- | --- | --- | --- |
-| `extract_referral` | `text` | `IntakeRecord` | `SCHEMA_INVALID` |
+| `extract_referral` | `text` | `IntakeRecord` | `SCHEMA_INVALID`, `MODEL_REFUSED`, `MODEL_UNAVAILABLE` |
 | `search_patient` | `givenName`, `familyName`, `birthDate`, `phone?` | Candidates: `fhirId`, name, birth date, `insuranceMemberId`, `matchScore` | `FHIR_UNAVAILABLE` |
 | `create_patient` | `PatientRef`, `idempotencyKey` | `fhirId` | `DUPLICATE`, `FHIR_UNAVAILABLE` |
 | `check_eligibility` | `memberId`, `serviceType` | `eligible`, `reason?` | `MEMBER_NOT_FOUND`, `PAYER_UNAVAILABLE` |
 | `find_slots` | `specialty`, `location?`, `from`, `to` | The 5 earliest free slots: `slotId`, start, practitioner, location | `NO_SLOTS`, `FHIR_UNAVAILABLE` |
 | `book_appointment` | `slotId`, `patientFhirId`, `reason`, `testOrder?` (`testCode`, `testNameAsWritten`, `orderingDoctorFhirId`), `idempotencyKey` | `appointmentId`, `serviceRequestId` (for a test) | `SLOT_TAKEN`, `FHIR_UNAVAILABLE` |
-| `draft_message` | Patient, booking, `prepText?` | `text` | `SCHEMA_INVALID` |
+| `draft_message` | The patient's given name, what is booked, start, place, practitioner, `prepText` or `null` | `text` | `SCHEMA_INVALID`, `MODEL_REFUSED`, `MODEL_UNAVAILABLE` |
 | `send_message` | `recipientFhirId` (a patient), `text`, `idempotencyKey` | `messageId` | `RECIPIENT_NOT_ON_RECORD`, `MESSAGING_UNAVAILABLE` |
 | `request_missing_info` | `recipientFhirId` (a doctor), `text`, `idempotencyKey` | `messageId` | `RECIPIENT_NOT_ON_RECORD`, `MESSAGING_UNAVAILABLE` |
 | `lookup_test` | `testNameAsWritten` | `testCode`, name, type, `needsPriorAuth`, `homeCollection` | `NOT_IN_CATALOG` |
@@ -83,8 +83,8 @@ type ToolResult<T> =
 - For a test order, the same transaction creates the FHIR `ServiceRequest` and links the appointment to it. The request keeps `testNameAsWritten`, so details such as "left knee" are not lost.
 - `SLOT_TAKEN` also covers a slot whose time passed while the run waited for approval. Trying the same slot again can't help, so it is not retryable: the run finds new slots and asks for approval again.
 - `create_patient` returns `DUPLICATE` when someone on record has the same birth date and both names the same or one letter apart, even with a different phone.
-- Errors marked retryable (`FHIR_UNAVAILABLE`, `PAYER_UNAVAILABLE`, `MESSAGING_UNAVAILABLE`) are retried; all others go straight to the failure path.
-- Any tool can also return `FHIR_REJECTED`, `PAYER_REJECTED` or `MESSAGING_REJECTED` when the server refuses the request. It is not retryable, because the same request would be refused again.
+- Errors marked retryable (`FHIR_UNAVAILABLE`, `PAYER_UNAVAILABLE`, `MESSAGING_UNAVAILABLE`, `MODEL_UNAVAILABLE`) are retried; all others go straight to the failure path.
+- Any tool can also return `FHIR_REJECTED`, `PAYER_REJECTED`, `MESSAGING_REJECTED` or `MODEL_REJECTED` when the server refuses the request. It is not retryable, because the same request would be refused again.
 - "Not eligible" and "denied" are normal answers (`ok: true`), not errors. The run has a path for each.
 - When the note has no insurance member ID, the run uses the one on the patient's FHIR record. If that is missing too, it asks the referrer.
 - Error messages never contain patient details, because they end up in logs.
@@ -92,6 +92,8 @@ type ToolResult<T> =
 - Every tool that sends takes the FHIR ID of a person, never a phone number or email, and reads the contact from their record. Patients are reached by phone and doctors by email.
 - The doctor's FHIR ID comes from `findSendingDoctor`, a lookup in code that is not offered to the model. The name and the clinic in the note must both match exactly one doctor on record. If not, the run goes to the coordinator.
 - `send_result_to_orderer` has no recipient input. It finds the doctor itself, from the order behind the report, and refuses a report whose patient is not the patient on that order. `draftReportMessage` writes the message, which says that the report is ready and never contains the result. Everything is checked again when the approved message is sent, because approval can take days.
+- In `draft_message` the model writes only the wording. Code rejects a draft that misses a booked detail, holds a number that is not in the booking, or has a link. Code also adds the preparation text, word for word from the catalog; the model never sees it.
+- `extract_referral` and `draft_message` are in `packages/agent`, next to the model adapter. The other 12 tools need no model and stay in `packages/tools`.
 - `draftMissingInfoRequest` writes the request for missing details from a fixed template. The coordinator reviews that text, and `request_missing_info` sends exactly what they approved.
 
 **How `search_patient` scores a match**
@@ -260,12 +262,21 @@ Each step uses the cheapest model that does it well, model names live in config 
 
 | Step | Model tier | Why |
 | --- | --- | --- |
-| Extraction | Small, temperature 0, structured output | High volume, fixed schema |
+| Extraction | Small, low effort, structured output | High volume, fixed schema |
 | Decisions inside a step (which patient, which slot) | Large | Fewer wrong tool calls |
 | Draft message | Small | Short, simple text |
 | Eval judge | Large, from the other provider | A model is less likely to favour its own output |
 
-**Config:** `OPENAI_MODEL_SMALL`, `OPENAI_MODEL_LARGE`, `ANTHROPIC_MODEL_SMALL`, `ANTHROPIC_MODEL_LARGE`, and `PROVIDER` to pick which one a run uses. Each holds an exact, dated model version, never an alias. The version is stored on every run and in every baseline.
+**Config:** `OPENAI_MODEL_SMALL`, `OPENAI_MODEL_LARGE`, `ANTHROPIC_MODEL_SMALL`, `ANTHROPIC_MODEL_LARGE`, and `PROVIDER` to pick which one a run uses. Each holds the exact model name the provider publishes: the dated version where there is one, never a "latest" name. The name is stored on every run and in every baseline. A missing value stops the program at the start; there are no defaults.
+
+**How a model is called** (`packages/agent/src/model.ts`)
+
+- One adapter for both providers, using their official SDKs. Both get the same instructions, the same note and the same answer shape.
+- Temperature is not set, because current Claude models refuse it. Steady answers come from the schema, clear rules and low effort, and the evals measure how steady they are.
+- Our instructions and the note travel in separate fields. The note is never pasted into the instructions.
+- The SDKs' own retries are off, so the run's retry limit is the only one.
+- OpenAI is told not to store the answer (`store: false`); its default is at least 30 days.
+- The server address is fixed in code, so a setting in somebody's shell can't send notes elsewhere.
 
 **Run limits (starting values, tuned after the first eval runs)**
 
