@@ -4,6 +4,7 @@
   "license": "MIT",
   "type": "module",
   "exports": {
+    "./booking": "./src/booking.ts",
     "./catalog": "./src/catalog.ts",
     "./doctors": "./src/doctors.ts",
     "./fhir": "./src/fhir.ts",

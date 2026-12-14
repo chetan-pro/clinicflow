@@ -54,3 +54,16 @@ test("reads every page only when asked to", async (t) => {
 test("a comma in a name is not treated as 'or'", () => {
   assert.equal(escapeSearchValue("Kumar,Desai"), "Kumar\\,Desai");
 });
+
+test("a save reports the new IDs, or a conflict when somebody else was first", async (t) => {
+  const saved = { entry: [{ response: { location: "Slot/7/_history/2" } }, { response: { location: "Appointment/42/_history/1" } }] };
+  const good = createFhirClient(await fakeServer(t, (_, res) => res.end(JSON.stringify(saved))));
+  assert.deepEqual(await good.transaction([]), { ok: true, data: ["7", "42"] });
+
+  for (const status of [409, 412]) {
+    const busy = createFhirClient(await fakeServer(t, (_, res) => res.writeHead(status).end()));
+    const result = await busy.transaction([]);
+    assert.ok(!result.ok);
+    assert.deepEqual([result.error.code, result.error.retryable], ["FHIR_CONFLICT", false]);
+  }
+});

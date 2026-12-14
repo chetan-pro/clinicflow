@@ -72,6 +72,20 @@ export function lookupTest(testNameAsWritten: string): ToolResult<TestDetails> {
   return { ok: true, data: { testCode: code, name, type, needsPriorAuth, homeCollection } };
 }
 
+/** Says which kind of slot a test needs, or why it can not be booked that way. */
+export function slotServiceFor(testCode: string, homeCollection: boolean): ToolResult<string> {
+  const found = catalog.byCode.get(testCode);
+  if (!found) return notInCatalog(`Test code "${testCode}"`);
+  if (homeCollection && !found.homeCollection) {
+    return {
+      ok: false,
+      error: { code: "NO_HOME_COLLECTION", retryable: false, message: `${found.name} can not be done at home` },
+    };
+  }
+  if (homeCollection) return { ok: true, data: "home-collection" };
+  return { ok: true, data: found.type === "lab" ? "lab" : found.code }; // each scan has its own machine
+}
+
 /** Returns the preparation text exactly as the catalog has it, or null if the test needs none. */
 export function getPrepInstructions(testCode: string): ToolResult<{ text: string | null }> {
   const found = catalog.byCode.get(testCode);

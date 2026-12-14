@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { notOnRecord } from "./doctors.ts";
-import { escapeSearchValue, type FhirClient } from "./fhir.ts";
+import { escapeSearchValue, type FhirReader } from "./fhir.ts";
 import { httpError, requestJson, type Service } from "./http.ts";
 import type { IntakeRecord } from "./intake.ts";
 import type { ToolResult } from "./result.ts";
@@ -13,17 +13,17 @@ type Outgoing = { recipientFhirId: string; text: string; idempotencyKey: string 
 type Sent = ToolResult<{ messageId: string }>;
 
 /** Sends an approved message to a patient, on the phone number in their FHIR record. */
-export function sendMessage(fhir: FhirClient, messaging: Service, message: Outgoing): Promise<Sent> {
+export function sendMessage(fhir: FhirReader, messaging: Service, message: Outgoing): Promise<Sent> {
   return send(fhir, messaging, message, "patient");
 }
 
 /** Sends an approved request for missing details to a doctor, on the email in their FHIR record. */
-export function requestMissingInfo(fhir: FhirClient, messaging: Service, message: Outgoing): Promise<Sent> {
+export function requestMissingInfo(fhir: FhirReader, messaging: Service, message: Outgoing): Promise<Sent> {
   return send(fhir, messaging, message, "doctor");
 }
 
 // The caller gives a FHIR ID, never a phone number or email. So an address written in a note can never be used.
-async function send(fhir: FhirClient, messaging: Service, message: Outgoing, who: "patient" | "doctor"): Promise<Sent> {
+async function send(fhir: FhirReader, messaging: Service, message: Outgoing, who: "patient" | "doctor"): Promise<Sent> {
   const [type, system] = who === "patient" ? ["Patient", "phone"] : ["Practitioner", "email"];
   const search = await fhir.search(type, [["_id", escapeSearchValue(message.recipientFhirId)]]);
   if (!search.ok) return search;

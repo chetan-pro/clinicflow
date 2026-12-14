@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { escapeSearchValue, type FhirClient } from "./fhir.ts";
+import { escapeSearchValue, type FhirReader } from "./fhir.ts";
 import type { ToolResult } from "./result.ts";
 
 const FhirPractitioner = z.object({
@@ -16,7 +16,7 @@ const words = (text: string) => text.toLowerCase().split(/[^\p{L}']+/u).filter(B
  * Both must match exactly one doctor on record. Nothing written in the note can add a new recipient.
  */
 export async function findSendingDoctor(
-  fhir: FhirClient,
+  fhir: FhirReader,
   doctor: { name: string; clinic: string },
 ): Promise<ToolResult<{ fhirId: string }>> {
   const name = words(doctor.name).filter((word) => !TITLES.has(word));

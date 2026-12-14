@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { FhirClient, SearchParams } from "@clinicflow/tools/fhir";
-import { findSlots } from "@clinicflow/tools/slots";
+import type { FhirReader, SearchParams } from "@clinicflow/tools/fhir";
+import { findSlots, findTestSlots } from "@clinicflow/tools/slots";
 
 const answer = [
   { resourceType: "Slot", id: "s1", start: "2030-01-07T09:00:00+05:30", schedule: { reference: "Schedule/c1" } },
@@ -12,7 +12,7 @@ const answer = [
 
 function fakeFhir(data: unknown[]) {
   const sent: SearchParams = [];
-  const fhir: FhirClient = {
+  const fhir: FhirReader = {
     search: async (_type, params) => {
       sent.push(...params);
       return { ok: true, data };
@@ -46,4 +46,18 @@ test("says so when nothing is free", async () => {
     ok: false,
     error: { code: "NO_SLOTS", retryable: false, message: 'No free cardiology slots at "Mumbai" from 2030-01-07 to 2030-01-08' },
   });
+});
+
+test("a test gets the right kind of slot, and a home visit only if the catalog allows it", async () => {
+  const days = { from: "2030-01-07", to: "2030-01-08" };
+  const find = async (testCode: string, homeCollection: boolean) => {
+    const { fhir, valuesOf } = fakeFhir(answer);
+    const result = await findTestSlots(fhir, { testCode, homeCollection, ...days });
+    return result.ok ? [valuesOf("service-type")[0], result.data[0]!.place] : result.error.code;
+  };
+  assert.deepEqual(await find("LIPID", false), ["lab", "ClinicFlow Kothrud"]);
+  assert.deepEqual(await find("LIPID", true), ["home-collection", "Patient's home"]);
+  assert.deepEqual(await find("MRI-KNEE", false), ["MRI-KNEE", "ClinicFlow Kothrud"]);
+  assert.equal(await find("MRI-KNEE", true), "NO_HOME_COLLECTION");
+  assert.equal(await find("MRI-BRAIN", false), "NOT_IN_CATALOG");
 });

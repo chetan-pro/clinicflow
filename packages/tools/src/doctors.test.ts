@@ -1,17 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { findSendingDoctor } from "@clinicflow/tools/doctors";
-import type { FhirClient } from "@clinicflow/tools/fhir";
+import type { FhirReader } from "@clinicflow/tools/fhir";
 
 const doctor = (id: string, given: string, family: string, clinic: string) => ({
   id,
   name: [{ given: [given], family }],
   address: [{ text: clinic }],
 });
-const onRecord = (...doctors: unknown[]): FhirClient => ({ search: async () => ({ ok: true, data: doctors }) });
+const onRecord = (...doctors: unknown[]): FhirReader => ({ search: async () => ({ ok: true, data: doctors }) });
 
 const sameer = doctor("sameer", "Sameer", "Mehta", "City Clinic");
-const find = async (fhir: FhirClient, name: string, clinic = "City Clinic") => {
+const find = async (fhir: FhirReader, name: string, clinic = "City Clinic") => {
   const result = await findSendingDoctor(fhir, { name, clinic });
   return result.ok ? result.data.fhirId : result.error.code;
 };

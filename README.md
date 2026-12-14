@@ -22,7 +22,7 @@ It is built the way a production agent team would build it: tool calling inside 
   - [x] Synthetic clinic: 20 patients, 9 doctors and their free slots
   - [ ] Synthetic referral notes and test orders
   - [x] Mock insurer and mock messaging service
-  - [ ] All 14 tools (8 built: `lookup_test`, `get_prep_instructions`, `search_patient`, `find_slots`, `check_eligibility`, `check_prior_auth`, `send_message`, `request_missing_info`)
+  - [ ] All 14 tools (11 built; left: `extract_referral`, `draft_message`, `send_result_to_orderer`)
 - [ ] Week 2: agent state machines, approval pause and resume, audit log, approval screen
 - [ ] Week 3: 120-case eval suite and the CI release gate
 - [ ] Week 4: tracing, dashboard, online evals, 500-run replay, write-up
@@ -190,7 +190,7 @@ clinicflow/
     console/        server-rendered approval pages
   packages/
     agent/          state machines, prompts, model adapter
-    tools/          the remaining 6 tools
+    tools/          the remaining 3 tools
     evals/          eval runner, scorers, baseline
     telemetry/      OpenTelemetry setup and PII masking
   data/

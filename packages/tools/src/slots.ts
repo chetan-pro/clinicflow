@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { escapeSearchValue, type FhirClient, type SearchParams } from "./fhir.ts";
+import { slotServiceFor } from "./catalog.ts";
+import { escapeSearchValue, type FhirReader, type SearchParams } from "./fhir.ts";
 import type { Specialty } from "./intake.ts";
 import type { ToolResult } from "./result.ts";
 
@@ -17,19 +18,56 @@ const Practitioner = z.object({
 const Location = z.object({ resourceType: z.literal("Location"), id: z.string(), name: z.string() });
 const SlotSearchResult = z.array(z.discriminatedUnion("resourceType", [Slot, Schedule, Practitioner, Location]));
 
+type Window = { from: string; to: string; location?: string };
+
 export type FreeSlot = { slotId: string; start: string; practitioner: string; location: string };
 
 /** Finds the earliest free slots for a specialty. `from` and `to` are clinic dates (YYYY-MM-DD), both included. */
 export async function findSlots(
-  fhir: FhirClient,
-  wanted: { specialty: z.infer<typeof Specialty>; from: string; to: string; location?: string },
+  fhir: FhirReader,
+  wanted: Window & { specialty: z.infer<typeof Specialty> },
 ): Promise<ToolResult<FreeSlot[]>> {
+  const search = await searchFreeSlots(fhir, ["specialty", wanted.specialty], wanted, wanted.specialty);
+  if (!search.ok) return search;
+  const slots = search.data.map(({ slotId, start, practitioner, location }) => {
+    if (!practitioner) throw new Error(`Slot ${slotId} has no doctor on its schedule`);
+    return { slotId, start, practitioner, location };
+  });
+  return { ok: true, data: slots };
+}
+
+export type FreeTestSlot = { slotId: string; start: string; place: string };
+
+/** Finds the earliest free slots for a test, at a centre or as a home visit if the catalog allows it. */
+export async function findTestSlots(
+  fhir: FhirReader,
+  wanted: Window & { testCode: string; homeCollection: boolean },
+): Promise<ToolResult<FreeTestSlot[]>> {
+  const service = slotServiceFor(wanted.testCode, wanted.homeCollection);
+  if (!service.ok) return service;
+  const what = wanted.homeCollection ? "home collection" : wanted.testCode;
+  const search = await searchFreeSlots(fhir, ["service-type", service.data], wanted, what);
+  if (!search.ok) return search;
+  const slots = search.data.map(({ slotId, start, location }) => ({
+    slotId,
+    start,
+    place: wanted.homeCollection ? "Patient's home" : location,
+  }));
+  return { ok: true, data: slots };
+}
+
+async function searchFreeSlots(
+  fhir: FhirReader,
+  filter: SearchParams[number],
+  wanted: Window,
+  what: string,
+): Promise<ToolResult<{ slotId: string; start: string; practitioner: string | null; location: string }[]>> {
   // Never offer a time that has already passed. HAPI accepts only one lower limit on start, so send the later one.
   const firstDay = new Date(`${wanted.from}T00:00:00${CLINIC_UTC_OFFSET}`);
   const earliest = new Date(Math.max(firstDay.getTime(), Date.now()));
   const params: SearchParams = [
     ["status", "free"],
-    ["specialty", wanted.specialty],
+    filter,
     ["start", `ge${earliest.toISOString()}`],
     ["start", `le${wanted.to}T23:59:59${CLINIC_UTC_OFFSET}`],
     ["_sort", "start"],
@@ -47,19 +85,15 @@ export async function findSlots(
 
   const resources = SlotSearchResult.parse(search.data);
   const byReference = new Map(resources.map((r) => [`${r.resourceType}/${r.id}`, r]));
-  const slots = resources.filter((r) => r.resourceType === "Slot").map((slot): FreeSlot => {
+  const slots = resources.filter((r) => r.resourceType === "Slot").map((slot) => {
     const schedule = byReference.get(slot.schedule.reference);
     const actors =
       schedule?.resourceType === "Schedule" ? schedule.actor.map((a) => byReference.get(a.reference)) : [];
     const doctor = actors.find((a) => a?.resourceType === "Practitioner");
     const place = actors.find((a) => a?.resourceType === "Location");
-    if (!doctor || !place) throw new Error(`Slot ${slot.id} has no doctor or no location on its schedule`);
-    return {
-      slotId: slot.id,
-      start: slot.start,
-      practitioner: [...doctor.name[0]!.given, doctor.name[0]!.family].join(" "),
-      location: place.name,
-    };
+    if (!place) throw new Error(`Slot ${slot.id} has no location on its schedule`);
+    const practitioner = doctor ? [...doctor.name[0]!.given, doctor.name[0]!.family].join(" ") : null;
+    return { slotId: slot.id, start: slot.start, practitioner, location: place.name };
   });
 
   if (slots.length === 0) {
@@ -69,7 +103,7 @@ export async function findSlots(
       error: {
         code: "NO_SLOTS",
         retryable: false,
-        message: `No free ${wanted.specialty} slots${where} from ${wanted.from} to ${wanted.to}`,
+        message: `No free ${what} slots${where} from ${wanted.from} to ${wanted.to}`,
       },
     };
   }

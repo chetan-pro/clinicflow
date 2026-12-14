@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, test, type TestContext } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
-import type { FhirClient } from "@clinicflow/tools/fhir";
+import type { FhirReader } from "@clinicflow/tools/fhir";
 import { requestMissingInfo, sendMessage } from "@clinicflow/tools/messages";
 import { checkEligibility, checkPriorAuth, getPriorAuthStatus } from "@clinicflow/tools/payer";
 import { createOutbox, listMessages } from "./outbox.ts";
@@ -84,7 +84,7 @@ test("an insurer that never answers is given up on and can be retried", async (t
   assert.deepEqual(errorCode(result), ["PAYER_UNAVAILABLE", true]);
 });
 
-const fhirWith = (...telecom: { system: string; value: string }[]): FhirClient => ({
+const fhirWith = (...telecom: { system: string; value: string }[]): FhirReader => ({
   search: async () => ({ ok: true, data: [{ id: "someone", telecom }] }),
 });
 const phone = { system: "phone", value: "+91 00000 00001" };
@@ -101,7 +101,7 @@ test("a message goes to the contact on record: phone for a patient, email for a 
 
 test("nothing is sent when the person or their contact is not on record", async (t) => {
   const mock = await startMock(t);
-  const unknown: FhirClient = { search: async () => ({ ok: true, data: [] }) };
+  const unknown: FhirReader = { search: async () => ({ ok: true, data: [] }) };
   const message = { recipientFhirId: "someone", text: "Must not be sent", idempotencyKey: "no-contact" };
   for (const fhir of [unknown, fhirWith(), fhirWith(email)]) {
     assert.deepEqual(errorCode(await sendMessage(fhir, mock, message)), ["RECIPIENT_NOT_ON_RECORD", false]);

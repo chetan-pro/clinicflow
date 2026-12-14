@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { escapeSearchValue, type FhirClient } from "./fhir.ts";
+import { escapeSearchValue, type FhirClient, type FhirReader, findByKey, keyIdentifier, keyQuery } from "./fhir.ts";
 import type { PatientRef } from "./intake.ts";
 import type { ToolResult } from "./result.ts";
 
@@ -20,6 +20,8 @@ export type PatientCandidate = {
   matchScore: number;
 };
 
+const MEMBER_ID_SYSTEM = "urn:clinicflow:member-id";
+
 // Two of the three main details must agree, so a shared surname alone is never a match.
 const MIN_SCORE = 0.6;
 const WEIGHTS = { birthDate: 0.4, familyName: 0.3, givenName: 0.3 };
@@ -31,7 +33,7 @@ const PHONE_DIFFERS_PENALTY = 0.1;
  * It only reports how well each one fits. It does not decide who the patient is.
  */
 export async function searchPatient(
-  fhir: FhirClient,
+  fhir: FhirReader,
   wanted: Pick<PatientRef, "givenName" | "familyName" | "birthDate" | "phone">,
 ): Promise<ToolResult<PatientCandidate[]>> {
   // The first search still finds a misspelled name, the second a wrong birth date.
@@ -58,12 +60,58 @@ export async function searchPatient(
       fhirId: patient.id,
       name: [...(patient.name[0]?.given ?? []), patient.name[0]?.family ?? ""].join(" ").trim(),
       birthDate: patient.birthDate ?? null,
-      insuranceMemberId: patient.identifier.find((i) => i.system === "urn:clinicflow:member-id")?.value ?? null,
+      insuranceMemberId: patient.identifier.find((i) => i.system === MEMBER_ID_SYSTEM)?.value ?? null,
       matchScore: score(patient, wanted),
     }))
     .filter((c) => c.matchScore >= MIN_SCORE)
     .sort((a, b) => b.matchScore - a.matchScore);
   return { ok: true, data: candidates };
+}
+
+// Same birth date, and both names the same or one letter apart, even with a different phone (0.78 or more).
+const SAME_PERSON_SCORE = 0.75;
+
+/**
+ * Creates a patient record, once per idempotency key. It refuses if the person seems to be on record already:
+ * two records for one person split their history, so a coordinator has to look.
+ */
+export async function createPatient(
+  fhir: FhirClient,
+  patient: PatientRef,
+  idempotencyKey: string,
+): Promise<ToolResult<{ fhirId: string }>> {
+  const similar = await searchPatient(fhir, patient);
+  if (!similar.ok) return similar;
+  if (similar.data.some((c) => c.matchScore >= SAME_PERSON_SCORE)) return ownRecordOrDuplicate(fhir, idempotencyKey);
+
+  const saved = await fhir.transaction([
+    {
+      resource: {
+        resourceType: "Patient",
+        identifier: [
+          keyIdentifier(idempotencyKey),
+          ...(patient.insuranceMemberId ? [{ system: MEMBER_ID_SYSTEM, value: patient.insuranceMemberId }] : []),
+        ],
+        name: [{ given: patient.givenName.split(/\s+/), family: patient.familyName }],
+        birthDate: patient.birthDate,
+        ...(patient.phone && { telecom: [{ system: "phone", value: patient.phone }] }),
+      },
+      request: { method: "POST", url: "Patient", ifNoneExist: keyQuery(idempotencyKey) },
+    },
+  ]);
+  if (saved.ok) return { ok: true, data: { fhirId: saved.data[0]! } };
+  return saved.error.code === "FHIR_CONFLICT" ? ownRecordOrDuplicate(fhir, idempotencyKey) : saved;
+}
+
+/** Somebody like this is on record. If an earlier try of this same request made the record, that is success. */
+async function ownRecordOrDuplicate(fhir: FhirReader, idempotencyKey: string): Promise<ToolResult<{ fhirId: string }>> {
+  const own = await findByKey(fhir, "Patient", idempotencyKey);
+  if (!own.ok) return own;
+  if (own.data) return { ok: true, data: { fhirId: FhirPatient.parse(own.data).id } };
+  return {
+    ok: false,
+    error: { code: "DUPLICATE", retryable: false, message: "This person seems to be on record already" },
+  };
 }
 
 function score(patient: z.infer<typeof FhirPatient>, wanted: Parameters<typeof searchPatient>[1]): number {
