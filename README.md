@@ -21,7 +21,8 @@ It is built the way a production agent team would build it: tool calling inside 
   - [x] Catalog of 12 tests
   - [x] Synthetic clinic: 20 patients, 9 doctors and their free slots
   - [ ] Synthetic referral notes and test orders
-  - [ ] All 14 tools (4 built: `lookup_test`, `get_prep_instructions`, `search_patient`, `find_slots`)
+  - [x] Mock insurer for eligibility and prior approval
+  - [ ] All 14 tools (6 built: `lookup_test`, `get_prep_instructions`, `search_patient`, `find_slots`, `check_eligibility`, `check_prior_auth`)
 - [ ] Week 2: agent state machines, approval pause and resume, audit log, approval screen
 - [ ] Week 3: 120-case eval suite and the CI release gate
 - [ ] Week 4: tracing, dashboard, online evals, 500-run replay, write-up
@@ -130,7 +131,7 @@ You need [Node.js](https://nodejs.org) 24 or newer and [Docker](https://www.dock
 git clone https://github.com/chetan-pro/clinicflow.git
 cd clinicflow
 npm install
-npm run infra:up      # start Postgres, Redis and the FHIR server, and wait until they are ready
+npm run infra:up      # start the local services and wait until they are ready
 npm run seed          # load the synthetic clinic into the FHIR server
 npm test
 ```
@@ -142,8 +143,9 @@ The first start downloads the Docker images, so it takes longer than later ones.
 | FHIR server | `http://localhost:8080/fhir` |
 | Postgres | `localhost:5433` |
 | Redis | `localhost:6380` |
+| Mock insurer | `http://localhost:4000` |
 
-Postgres and Redis use these ports so they don't clash with copies you may already run on the usual ones. All three accept connections from your own computer only.
+Postgres and Redis use these ports so they don't clash with copies you may already run on the usual ones. All of them accept connections from your own computer only.
 
 | Command | What it does |
 | --- | --- |
@@ -163,13 +165,15 @@ Postgres and Redis use these ports so they don't clash with copies you may alrea
 
 ```
 clinicflow/
+  apps/
+    mock-services/      a stand-in for the insurance company
   packages/
     tools/              intake schemas, missing-field check and the tools built so far
   data/
     catalog/            the 12 tests that can be ordered
     fhir/               the synthetic clinic: patients, doctors, places
   infra/
-    docker-compose.yml  Postgres, Redis and the FHIR server
+    docker-compose.yml  Postgres, Redis, the FHIR server and the mock insurer
     postgres/           creates the FHIR server's database
     wait-for-fhir.ts    waits until the FHIR server is ready
     seed-fhir.ts        loads the synthetic clinic
@@ -186,7 +190,7 @@ clinicflow/
     console/        server-rendered approval pages
   packages/
     agent/          state machines, prompts, model adapter
-    tools/          the remaining 10 tools
+    tools/          the remaining 8 tools
     evals/          eval runner, scorers, baseline
     telemetry/      OpenTelemetry setup and PII masking
   data/

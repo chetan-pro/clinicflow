@@ -9,12 +9,14 @@ const FhirPatient = z.object({
   name: z.array(z.object({ given: z.array(z.string()).default([]), family: z.string().default("") })).default([]),
   birthDate: z.string().optional(),
   telecom: z.array(z.object({ system: z.string().optional(), value: z.string().optional() })).default([]),
+  identifier: z.array(z.object({ system: z.string().optional(), value: z.string().optional() })).default([]),
 });
 
 export type PatientCandidate = {
   fhirId: string;
   name: string;
   birthDate: string | null;
+  insuranceMemberId: string | null;
   matchScore: number;
 };
 
@@ -56,6 +58,7 @@ export async function searchPatient(
       fhirId: patient.id,
       name: [...(patient.name[0]?.given ?? []), patient.name[0]?.family ?? ""].join(" ").trim(),
       birthDate: patient.birthDate ?? null,
+      insuranceMemberId: patient.identifier.find((i) => i.system === "urn:clinicflow:member-id")?.value ?? null,
       matchScore: score(patient, wanted),
     }))
     .filter((c) => c.matchScore >= MIN_SCORE)

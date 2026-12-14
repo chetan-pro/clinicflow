@@ -51,6 +51,21 @@ services:
       - "127.0.0.1:8080:8080"
     # No healthcheck: this image has no shell or curl. infra/wait-for-fhir.ts checks it from outside.
 
+  mock-services:
+    image: node:24.16.0-alpine
+    init: true # passes the stop signal on, so the container stops at once
+    working_dir: /app
+    command: ["node", "apps/mock-services/src/index.ts"]
+    ports:
+      - "127.0.0.1:4000:4000"
+    volumes:
+      - ..:/app:ro # runs the code from this folder; needs npm install first
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
 volumes:
   postgres-data:
   redis-data:

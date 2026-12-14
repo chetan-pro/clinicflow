@@ -8,6 +8,7 @@
     "./fhir": "./src/fhir.ts",
     "./intake": "./src/intake.ts",
     "./patients": "./src/patients.ts",
+    "./payer": "./src/payer.ts",
     "./slots": "./src/slots.ts"
   },
   "dependencies": {
