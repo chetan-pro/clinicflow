@@ -3,10 +3,17 @@ import type { FhirClient } from "@clinicflow/tools/fhir";
 import type { Service } from "@clinicflow/tools/http";
 import { checkComplete, type CompleteIntakeRecord, type IntakeRecord } from "@clinicflow/tools/intake";
 import type { ToolResult } from "@clinicflow/tools/result";
+import type { ModelSize } from "./config.ts";
 import type { Model } from "./model.ts";
 import type { Proposal, Run, Step } from "./run.ts";
 
-export type Services = { fhir: FhirClient; payer: Service; messaging: Service; model: Model; now: () => Date };
+export type Services = {
+  fhir: FhirClient;
+  payer: Service;
+  messaging: Service;
+  models: Record<ModelSize, Model>;
+  now: () => Date;
+};
 
 /**
  * What a step changes in the run. `event` is written to the history instead of "ok".

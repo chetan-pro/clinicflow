@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
+import type { ModelSize } from "./config.ts";
 import type { Model, ModelCall } from "./model.ts";
 import type { Run } from "./run.ts";
 import type { Services } from "./step.ts";
@@ -8,8 +9,8 @@ const MAX_STEPS = 12; // without a person's decision in between
 const MAX_TOKENS = 50_000; // for the whole run
 const RETRY_AFTER_MS = [500, 1_000, 2_000];
 
-export type Engine = Omit<Services, "model"> & {
-  connectModel: (onCall: (call: ModelCall) => void) => Model;
+export type Engine = Omit<Services, "models"> & {
+  connectModel: (size: ModelSize, onCall: (call: ModelCall) => void) => Model;
   save: (run: Run) => Promise<void>;
   logError: (runId: string, error: unknown) => void;
   wait?: (ms: number) => Promise<unknown>; // only tests set this
@@ -33,7 +34,8 @@ async function doStep(run: Run, engine: Engine): Promise<Run> {
   if (run.tokensUsed >= MAX_TOKENS) return { ...run, ...stop(run, "TOO_MANY_TOKENS", `More than ${MAX_TOKENS} tokens`) };
 
   let tokens = 0;
-  const model = engine.connectModel((call) => (tokens += call.inputTokens + call.outputTokens));
+  const count = (call: ModelCall) => (tokens += call.inputTokens + call.outputTokens);
+  const models = { small: engine.connectModel("small", count), large: engine.connectModel("large", count) };
   const finish = (result: string, change: Partial<Run>): Run => ({
     ...run,
     ...change,
@@ -44,7 +46,7 @@ async function doStep(run: Run, engine: Engine): Promise<Run> {
 
   try {
     for (let attempt = 0; ; attempt++) {
-      const result = await steps[run.step](run, { ...engine, model });
+      const result = await steps[run.step](run, { ...engine, models });
       if (result.ok) {
         const { event, ...change } = result.data;
         return finish(event ?? change.outcome?.code ?? "ok", change);

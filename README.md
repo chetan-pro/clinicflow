@@ -20,13 +20,13 @@ It is built the way a production agent team would build it: tool calling inside 
   - [x] Intake schemas for referrals and test orders, with a missing-field check
   - [x] Catalog of 12 tests
   - [x] Synthetic clinic: 20 patients, 9 doctors and their free slots
-  - [x] 24 synthetic notes with their correct answers (more will come with the eval cases)
+  - [x] 26 synthetic notes with their correct answers (more will come with the eval cases)
   - [x] Mock insurer and mock messaging service
   - [ ] All 14 tools (all built; `extract_referral` and `draft_message` still have to be run against a real model)
 - [ ] Week 2: agent state machines, approval pause and resume, audit log, approval screen
   - [x] Specialist referral: from the note to a booked visit, with approval, retries and crash recovery
   - [x] Test order: prior approval, preparation text, the wait for the report and the message to the doctor
-  - [ ] Slot choice by the model with tool calling (the earliest slot is used for now)
+  - [x] Slot choice by the model with tool calling, when the note has a wish about days or times (still to be run against a real model)
   - [ ] Runs, approvals and audit log in Postgres; queue and worker
   - [ ] API and approval screen
 - [ ] Week 3: 120-case eval suite and the CI release gate
@@ -49,7 +49,7 @@ When something is unclear, the agent asks instead of guessing: missing details g
 
 ![ClinicFlow architecture](docs/images/architecture.png)
 
-- **Agent worker:** each workflow is a fixed state machine; the LLM chooses tools and arguments inside each step.
+- **Agent worker:** each workflow is a fixed state machine; the LLM reads the note, searches for slots that fit the patient's wishes and words the message. Exact rules stay in code.
 - **Approval console:** the coordinator sees the original text, the extracted record and the proposal, then approves, edits, rejects or takes over.
 - **Report watcher:** polls FHIR for new test results and resumes the waiting run.
 - **Shared services:** Postgres stores runs, approvals and an append-only audit log; Langfuse stores traces.
@@ -161,7 +161,8 @@ Postgres and Redis use these ports so they don't clash with copies you may alrea
 | `npm run seed` | Load the synthetic patients, doctors and slots; safe to run again |
 | `npm run typecheck` | Check the TypeScript types |
 | `npm test` | Run the unit tests; no API key needed |
-| `npm run try:extraction` | Read all 24 notes with a real model and compare with the correct answers; needs `.env` and costs money |
+| `npm run try:extraction` | Read all 26 notes with a real model and compare with the correct answers; needs `.env` and costs money |
+| `npm run try:slots` | Let a real model choose slots for 6 wishes and check every one; needs `.env` and costs money |
 
 **Planned:** `docker compose up` will start the whole system, with the approval console at `http://localhost:3000` and the Langfuse dashboard at `http://localhost:3001`. `npm run evals` will run the eval suite.
 
@@ -176,7 +177,7 @@ clinicflow/
   apps/
     mock-services/      stand-ins for the insurer and the messaging provider
   packages/
-    agent/              state machine for both workflows, model adapter, and the two tools that use a model
+    agent/              state machine for both workflows, model adapter, and the parts that use a model
     tools/              intake schemas, missing-field check and the 12 tools that need no model
   data/
     catalog/            the 12 tests that can be ordered

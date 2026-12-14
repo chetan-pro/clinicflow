@@ -19,7 +19,7 @@ test("every expected detail is really written in its note", () => {
     const { birthDate, ...patient } = record.patient;
     const doctor = record.kind === "test_order" ? record.orderingDoctor : record.referringDoctor;
     const own = record.kind === "test_order" ? [record.testNameAsWritten] : [record.reason, record.preferredLocation];
-    for (const value of [...Object.values(patient), ...Object.values(doctor), ...own]) {
+    for (const value of [...Object.values(patient), ...Object.values(doctor), ...own, record.timeWish]) {
       if (value !== null) assert.ok(squash(text).includes(squash(value)), `${id}: "${value}" is not in the note`);
     }
     if (birthDate !== null) {

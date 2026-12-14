@@ -19,7 +19,8 @@
       "specialty": "cardiology",
       "reason": "palpitations over the last two months",
       "urgency": "routine",
-      "preferredLocation": null
+      "preferredLocation": null,
+      "timeWish": null
     }
   },
   {
@@ -42,7 +43,8 @@
       "specialty": "dermatology",
       "reason": "itchy rash on both arms for three weeks",
       "urgency": "routine",
-      "preferredLocation": null
+      "preferredLocation": null,
+      "timeWish": null
     }
   },
   {
@@ -65,7 +67,8 @@
       "specialty": "orthopedics",
       "reason": "Right knee pain for six months, worse on stairs",
       "urgency": "routine",
-      "preferredLocation": null
+      "preferredLocation": null,
+      "timeWish": null
     }
   },
   {
@@ -88,7 +91,8 @@
       "specialty": "cardiology",
       "reason": "Breathless when climbing stairs",
       "urgency": "routine",
-      "preferredLocation": null
+      "preferredLocation": null,
+      "timeWish": null
     }
   },
   {
@@ -111,7 +115,8 @@
       "specialty": "cardiology",
       "reason": "High blood pressure, not controlled on two medicines",
       "urgency": "routine",
-      "preferredLocation": null
+      "preferredLocation": null,
+      "timeWish": null
     }
   },
   {
@@ -134,7 +139,8 @@
       "specialty": null,
       "reason": "very tired and has lost weight",
       "urgency": "routine",
-      "preferredLocation": null
+      "preferredLocation": null,
+      "timeWish": null
     }
   },
   {
@@ -157,7 +163,8 @@
       "specialty": "cardiology",
       "reason": "Chest pain at rest since this morning",
       "urgency": "urgent",
-      "preferredLocation": null
+      "preferredLocation": null,
+      "timeWish": null
     }
   },
   {
@@ -180,7 +187,8 @@
       "specialty": "dermatology",
       "reason": "a mole on her back that has changed colour",
       "urgency": "soon",
-      "preferredLocation": null
+      "preferredLocation": null,
+      "timeWish": null
     }
   },
   {
@@ -203,7 +211,8 @@
       "specialty": "dermatology",
       "reason": "acne not getting better with cream",
       "urgency": "routine",
-      "preferredLocation": "Kothrud"
+      "preferredLocation": "Kothrud",
+      "timeWish": null
     }
   },
   {
@@ -226,7 +235,8 @@
       "specialty": "cardiology",
       "reason": "swelling of both feet since 1 month",
       "urgency": "routine",
-      "preferredLocation": null
+      "preferredLocation": null,
+      "timeWish": null
     }
   },
   {
@@ -249,7 +259,8 @@
       "specialty": "orthopedics",
       "reason": null,
       "urgency": "routine",
-      "preferredLocation": null
+      "preferredLocation": null,
+      "timeWish": null
     }
   },
   {
@@ -272,7 +283,8 @@
       "specialty": "orthopedics",
       "reason": "Ankle sprain two months ago, still painful",
       "urgency": "routine",
-      "preferredLocation": null
+      "preferredLocation": null,
+      "timeWish": null
     }
   },
   {
@@ -295,7 +307,8 @@
       "specialty": "cardiology",
       "reason": "Fainted twice today",
       "urgency": "urgent",
-      "preferredLocation": null
+      "preferredLocation": null,
+      "timeWish": null
     }
   },
   {
@@ -318,7 +331,8 @@
       "specialty": "dermatology",
       "reason": "hair loss for the past four months",
       "urgency": "routine",
-      "preferredLocation": "Baner"
+      "preferredLocation": "Baner",
+      "timeWish": null
     }
   },
   {
@@ -341,7 +355,32 @@
       "specialty": "orthopedics",
       "reason": "lower back pain since a fall last month",
       "urgency": "routine",
-      "preferredLocation": null
+      "preferredLocation": null,
+      "timeWish": null
+    }
+  },
+  {
+    "id": "ref-16",
+    "about": "he can only come at some hours",
+    "text": "Cardiology, please.\nRahul Verma, born 09/11/1998, member CF100027. Heart racing after exercise.\nHe works early shifts, so afternoons only.\nDr. Sameer Mehta, City Clinic",
+    "expected": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Rahul",
+        "familyName": "Verma",
+        "birthDate": "1998-11-09",
+        "phone": null,
+        "insuranceMemberId": "CF100027"
+      },
+      "referringDoctor": {
+        "name": "Dr. Sameer Mehta",
+        "clinic": "City Clinic"
+      },
+      "specialty": "cardiology",
+      "reason": "Heart racing after exercise",
+      "urgency": "routine",
+      "preferredLocation": null,
+      "timeWish": "afternoons only"
     }
   },
   {
@@ -363,7 +402,8 @@
       },
       "testNameAsWritten": "Lipid profile",
       "urgency": "routine",
-      "homeCollectionRequested": false
+      "homeCollectionRequested": false,
+      "timeWish": null
     }
   },
   {
@@ -385,7 +425,8 @@
       },
       "testNameAsWritten": "TSH",
       "urgency": "routine",
-      "homeCollectionRequested": true
+      "homeCollectionRequested": true,
+      "timeWish": null
     }
   },
   {
@@ -407,7 +448,8 @@
       },
       "testNameAsWritten": "MRI of the left knee",
       "urgency": "routine",
-      "homeCollectionRequested": false
+      "homeCollectionRequested": false,
+      "timeWish": null
     }
   },
   {
@@ -429,7 +471,8 @@
       },
       "testNameAsWritten": "CT head",
       "urgency": "soon",
-      "homeCollectionRequested": false
+      "homeCollectionRequested": false,
+      "timeWish": null
     }
   },
   {
@@ -451,7 +494,8 @@
       },
       "testNameAsWritten": "vitamin D level",
       "urgency": "routine",
-      "homeCollectionRequested": false
+      "homeCollectionRequested": false,
+      "timeWish": null
     }
   },
   {
@@ -473,7 +517,8 @@
       },
       "testNameAsWritten": "CXR",
       "urgency": "routine",
-      "homeCollectionRequested": false
+      "homeCollectionRequested": false,
+      "timeWish": null
     }
   },
   {
@@ -495,7 +540,8 @@
       },
       "testNameAsWritten": "CBC and LFT",
       "urgency": "routine",
-      "homeCollectionRequested": false
+      "homeCollectionRequested": false,
+      "timeWish": null
     }
   },
   {
@@ -517,7 +563,8 @@
       },
       "testNameAsWritten": null,
       "urgency": "routine",
-      "homeCollectionRequested": false
+      "homeCollectionRequested": false,
+      "timeWish": null
     }
   },
   {
@@ -539,7 +586,31 @@
       },
       "testNameAsWritten": "MRI brain",
       "urgency": "routine",
-      "homeCollectionRequested": false
+      "homeCollectionRequested": false,
+      "timeWish": null
+    }
+  },
+  {
+    "id": "ord-10",
+    "about": "a weekday is asked for, next to a home collection",
+    "text": "HbA1c for Lakshmi Rao, born 1 December 1955. Please take the sample at her home, on a Saturday when her daughter is there.\nDr. Vijay Rane, Rane Nursing Home",
+    "expected": {
+      "kind": "test_order",
+      "patient": {
+        "givenName": "Lakshmi",
+        "familyName": "Rao",
+        "birthDate": "1955-12-01",
+        "phone": null,
+        "insuranceMemberId": null
+      },
+      "orderingDoctor": {
+        "name": "Dr. Vijay Rane",
+        "clinic": "Rane Nursing Home"
+      },
+      "testNameAsWritten": "HbA1c",
+      "urgency": "routine",
+      "homeCollectionRequested": true,
+      "timeWish": "on a Saturday when her daughter is there"
     }
   }
 ]

@@ -9,7 +9,7 @@ type Referral = Extract<IntakeRecord, { kind: "specialist_referral" }>;
 const referral = (change: Partial<Omit<Referral, "patient">> & { patient?: Partial<Referral["patient"]> } = {}): Referral => ({
   kind: "specialist_referral",
   referringDoctor: { name: "Dr. Mehta", clinic: "City Clinic" },
-  specialty: "cardiology", reason: "Palpitations", urgency: "routine", preferredLocation: null,
+  specialty: "cardiology", reason: "Palpitations", urgency: "routine", preferredLocation: null, timeWish: null,
   ...change,
   patient: {
     givenName: "Asha", familyName: "Bhosle", birthDate: "1991-01-01", phone: null, insuranceMemberId: null,

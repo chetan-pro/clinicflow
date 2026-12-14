@@ -4,13 +4,13 @@ import { continueRun, type Engine } from "@clinicflow/agent/engine";
 import { type Run, startRun } from "@clinicflow/agent/run";
 import { checkWaiting } from "@clinicflow/agent/waiting";
 import type { IntakeRecord } from "@clinicflow/tools/intake";
-import { asha, booking, clinic, decided, inbox, NOW, service, steps } from "./clinic.fixture.ts";
+import { asha, booking, clinic, decided, inbox, NOW, says, service, steps } from "./clinic.fixture.ts";
 
 const order = (testNameAsWritten: string, change: object = {}): IntakeRecord => ({
   kind: "test_order",
   patient: { givenName: "Asha", familyName: "Bhosle", birthDate: "1991-01-01", phone: null, insuranceMemberId: null },
   orderingDoctor: { name: "Dr. Mehta", clinic: "City Clinic" },
-  testNameAsWritten, urgency: "routine", homeCollectionRequested: false,
+  testNameAsWritten, urgency: "routine", homeCollectionRequested: false, timeWish: null,
   ...change,
 });
 const start = (engine: Engine) => continueRun(startRun("r1", "note"), engine);
@@ -163,13 +163,12 @@ test("after a crash at any point, an MRI order ends the same: one of everything"
 
 /** The clinic's model, but reading the note as this record. */
 function clinicModel(engine: Engine, record: IntakeRecord) {
-  const model = engine.connectModel(() => {});
+  const model = engine.connectModel("small", () => {});
   return {
     async answer(question: Parameters<typeof model.answer>[0]) {
       if (question.input.startsWith("{")) return model.answer(question);
       const { resourceType, id, name, telecom, identifier, ...patient } = record.patient as any;
-      const text = JSON.stringify({ answer: { ...record, patient } });
-      return { ok: true as const, data: { text, end: "complete" as const, inputTokens: 0, outputTokens: 0 } };
+      return says({ ...record, patient });
     },
   };
 }

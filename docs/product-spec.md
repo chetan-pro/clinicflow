@@ -116,13 +116,13 @@ The agent works through fourteen tools: nine for specialist referrals and five m
 
 ## Architecture
 
-The agent runs as a fixed state machine with the LLM deciding inside each step, so every run is predictable, resumable and easy to test.
+The agent runs as a fixed state machine, with the LLM working inside the steps that need language, so every run is predictable, resumable and easy to test.
 
 ![A human approves every write before the agent acts (ClinicFlow architecture · 10 components)](images/architecture.png)
 
 The worker pauses before any write and waits for the coordinator's decision, which comes back through the API. Every service writes runs to Postgres and traces to Langfuse. A report watcher polls FHIR for new test results and puts the waiting run back on the queue.
 
-**Why a state machine and not a free agent loop:** a fixed sequence of steps makes each step testable on its own, stops runaway loops, and makes approval pauses simple. The model still chooses tools and arguments inside each step.
+**Why a state machine and not a free agent loop:** a fixed sequence of steps makes each step testable on its own, stops runaway loops, and makes approval pauses simple. The model works inside the steps where words must be understood: it reads the note, words the message, and searches with a tool for slots that fit a wish such as "afternoons only". Rules that code can apply exactly, such as which patient matches, stay in code.
 
 **Data model (Postgres)**
 

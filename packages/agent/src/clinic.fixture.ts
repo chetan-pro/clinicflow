@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after } from "node:test";
 import type { Engine } from "@clinicflow/agent/engine";
-import type { Model } from "@clinicflow/agent/model";
+import type { Answer, Model } from "@clinicflow/agent/model";
 import { decide, type Decision, type Run } from "@clinicflow/agent/run";
 import type { FhirClient } from "@clinicflow/tools/fhir";
 import type { IntakeRecord } from "@clinicflow/tools/intake";
@@ -41,6 +41,12 @@ await new Promise((resolve) => server.once("listening", resolve));
 after(() => {
   server.closeAllConnections();
   server.close();
+});
+
+/** What a model gives back for a question that needs no tool. */
+export const says = (answer: unknown): { ok: true; data: Answer } => ({
+  ok: true,
+  data: { text: JSON.stringify({ answer }), end: "complete", toolCalls: [], turn: [], inputTokens: 0, outputTokens: 0 },
 });
 
 /** People, three free slots, and a model that reads every note as `record`. */
@@ -107,7 +113,7 @@ export function clinic(record: IntakeRecord, patients: any[] = [asha]) {
     async answer({ input }) {
       let answer: unknown = record;
       if (input.startsWith("{")) answer = `Booked: ${Object.values(JSON.parse(input)).join(", ")}.`; // a draft
-      return { ok: true, data: { text: JSON.stringify({ answer }), end: "complete", inputTokens: 0, outputTokens: 0 } };
+      return says(answer);
     },
   };
   const saved: string[] = [];

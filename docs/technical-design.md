@@ -24,8 +24,19 @@ When the coordinator picks a patient, the run continues from eligibility. Run st
 | Which patient | Used without asking only if one candidate scores 0.9 or more, no other scores 0.75 or more, and the member IDs don't conflict. Otherwise the coordinator picks, or says it is a new patient |
 | Nobody found | The booking proposal says that a new record will be created, so one approval covers both |
 | Which dates | `soon`: today and the next 7 days. `routine`: the next 14 days. In the clinic's time zone |
-| Which slot | The earliest, at the place the note asks for. If that place is full, anywhere, with a remark to the coordinator |
+| Which slot | If the note has a wish about days or times, the model looks for slots that fit it (see below). Otherwise the earliest, at the place the note asks for. If that place is full, anywhere, with a remark to the coordinator |
 | Not eligible, unknown sender, no slots | `handed_over`, with the reason |
+
+**How the model chooses a slot** (`choose-slots.ts`)
+
+A wish such as "afternoons only" can be written in endless ways, so here the model gets a tool. It is the only step with one.
+
+1. The small model copies the wish into `timeWish` when it reads the note. That step has no tools.
+2. The large model gets only the wish, the place asked for, today's date and the next 28 dates with their weekdays. It never sees the note or the patient.
+3. Its one tool, `find_free_times`, takes dates, hours and whether to stay at the place asked for. It searches and changes nothing. The specialty or test comes from code.
+4. It answers with up to 5 slot IDs. Code refuses an ID that no search returned, and puts the rest in order of time.
+5. The coordinator sees the wish next to the slot. Code adds a remark if the slot is later than usual for the urgency, or at another place.
+6. If nothing fits, the normal rule applies, with a remark.
 
 ## State machine: test order
 
@@ -70,6 +81,7 @@ Each record has two versions, so a missing detail can be stored without ever bei
 | `urgency`: `routine`, `soon` or `urgent` | Yes | Yes | Always filled |
 | `homeCollectionRequested` | | Yes | Always filled |
 | `preferredLocation` | Yes | | No |
+| `timeWish`: the note's words about days or times (up to 200 characters) | Yes | Yes | No |
 
 **Rules**
 
@@ -97,7 +109,7 @@ type ToolResult<T> =
 | `search_patient` | `givenName`, `familyName`, `birthDate`, `phone?` | Candidates: `fhirId`, name, birth date, `insuranceMemberId`, `matchScore` | `FHIR_UNAVAILABLE` |
 | `create_patient` | `PatientRef`, `idempotencyKey` | `fhirId` | `DUPLICATE`, `FHIR_UNAVAILABLE` |
 | `check_eligibility` | `memberId`, `serviceType` | `eligible`, `reason?` | `MEMBER_NOT_FOUND`, `PAYER_UNAVAILABLE` |
-| `find_slots` | `specialty`, `location?`, `from`, `to` | The 5 earliest free slots: `slotId`, start, practitioner, location | `NO_SLOTS`, `FHIR_UNAVAILABLE` |
+| `find_slots` | `specialty`, `location?`, `from`, `to`, `hours?` | The 5 earliest free slots: `slotId`, start, practitioner, location | `NO_SLOTS`, `FHIR_UNAVAILABLE` |
 | `book_appointment` | `slotId`, `patientFhirId`, `reason`, `testOrder?` (`testCode`, `testNameAsWritten`, `orderingDoctorFhirId`), `idempotencyKey` | `appointmentId`, `serviceRequestId` (for a test) | `SLOT_TAKEN`, `FHIR_UNAVAILABLE` |
 | `draft_message` | The patient's given name, what is booked, start, place, practitioner, `prepText` or `null` | `text` | `SCHEMA_INVALID`, `MODEL_REFUSED`, `MODEL_UNAVAILABLE` |
 | `send_message` | `recipientFhirId` (a patient), `text`, `idempotencyKey` | `messageId` | `RECIPIENT_NOT_ON_RECORD`, `MESSAGING_UNAVAILABLE` |
@@ -105,7 +117,7 @@ type ToolResult<T> =
 | `lookup_test` | `testNameAsWritten` | `testCode`, name, type, `needsPriorAuth`, `homeCollection` | `NOT_IN_CATALOG` |
 | `get_prep_instructions` | `testCode` | `text` (verbatim from the catalog), or `null` if no preparation is needed | `NOT_IN_CATALOG` |
 | `check_prior_auth` | `memberId`, `testCode`, `idempotencyKey` | `required`; if true, also `status` (approved, pending, denied) and `authId` | `MEMBER_NOT_FOUND`, `PAYER_UNAVAILABLE` |
-| `find_test_slots` | `testCode`, `homeCollection`, `location?`, `from`, `to` | The 5 earliest free slots: `slotId`, start, place | `NO_SLOTS`, `NO_HOME_COLLECTION`, `NOT_IN_CATALOG` |
+| `find_test_slots` | `testCode`, `homeCollection`, `location?`, `from`, `to`, `hours?` | The 5 earliest free slots: `slotId`, start, place | `NO_SLOTS`, `NO_HOME_COLLECTION`, `NOT_IN_CATALOG` |
 | `send_result_to_orderer` | `diagnosticReportId`, `text`, `idempotencyKey` | `messageId` | `REPORT_NOT_FOUND`, `REPORT_NOT_FINAL`, `REPORT_MISMATCH`, `RECIPIENT_NOT_ON_RECORD` |
 
 **Notes**
@@ -183,7 +195,7 @@ Synthea patients can be added later for volume.
 
 ## Synthetic notes
 
-`data/referrals/notes.json` holds 24 hand-written notes, 15 referrals and 9 test orders. Each has the correct `IntakeRecord` next to it, so extraction can be measured. They include spelling mistakes, empty form fields, missing details, urgent cases and prompt injection.
+`data/referrals/notes.json` holds 26 hand-written notes, 16 referrals and 10 test orders. Each has the correct `IntakeRecord` next to it, so extraction can be measured. They include spelling mistakes, empty form fields, missing details, urgent cases and prompt injection.
 
 **How the correct answers are decided**
 
@@ -191,6 +203,7 @@ Synthea patients can be added later for volume.
 - Dates are day first, as written in India: 05/12/1970 is 5 December. An age without a birth date gives `null`.
 - The specialty must be named ("cardiology", "heart specialist"). It is never worked out from symptoms, because choosing a specialist is a clinical decision.
 - Urgency is `urgent` or `soon` only if the note says so in some form, and `routine` otherwise.
+- `timeWish` is copied from the note. How soon the visit is needed is urgency, not a wish.
 - One run handles one test. Two tests in one order are copied as written, are not found in the catalog, and go to a person.
 
 ## Test catalog
@@ -296,7 +309,7 @@ Each step uses the cheapest model that does it well, model names live in config 
 | Step | Model tier | Why |
 | --- | --- | --- |
 | Extraction | Small, low effort, structured output | High volume, fixed schema |
-| Decisions inside a step (which patient, which slot) | Large | Fewer wrong tool calls |
+| Choosing slots that fit a wish, with a tool | Large, low effort | Fewer wrong tool calls |
 | Draft message | Small | Short, simple text |
 | Eval judge | Large, from the other provider | A model is less likely to favour its own output |
 
@@ -306,6 +319,9 @@ Each step uses the cheapest model that does it well, model names live in config 
 
 - One adapter for both providers, using their official SDKs. Both get the same instructions, the same note and the same answer shape.
 - Temperature is not set, because current Claude models refuse it. Steady answers come from the schema, clear rules and low effort, and the evals measure how steady they are.
+- Tools use each provider's native tool calling with strict schemas. The model only writes the arguments. Code checks them again, runs the tool and sends the result back, in one loop for both providers (`ask`).
+- A bad argument goes back to the model as an error it can correct. A service that is down stops the question, and the run retries the step later.
+- A turn that was cut off or refused never runs a tool. The model's own turns go back unchanged, because they can hold its encrypted thinking.
 - Our instructions and the note travel in separate fields. The note is never pasted into the instructions.
 - The SDKs' own retries are off, so the run's retry limit is the only one.
 - OpenAI is told not to store the answer (`store: false`); its default is at least 30 days.
@@ -316,6 +332,7 @@ Each step uses the cheapest model that does it well, model names live in config 
 | Limit | Value |
 | --- | --- |
 | Steps without a person's decision in between | 12 |
+| Tool calls for one question | 8 |
 | Model call timeout | 30 seconds |
 | Tool call timeout | 10 seconds |
 | Retries for retryable errors | 3, with backoff of 0.5, 1 and 2 seconds |

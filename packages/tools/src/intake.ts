@@ -9,6 +9,7 @@ export const Specialty = z.enum(["cardiology", "dermatology", "orthopedics"]);
 
 const Text = z.string().trim().min(1);
 const Reason = Text.max(500);
+const TimeWish = Text.max(200); // short on purpose: it is the only text from a note that a model with a tool gets to see
 const BirthDate = z.iso.date(); // YYYY-MM-DD, and a real calendar date
 
 const ExtractedPatient = z.object({
@@ -32,6 +33,7 @@ export const ReferralRecord = z.object({
   reason: Reason.nullable(),
   urgency: Urgency,
   preferredLocation: Text.nullable(),
+  timeWish: TimeWish.nullable(),
 });
 
 export const TestOrder = z.object({
@@ -41,12 +43,13 @@ export const TestOrder = z.object({
   testNameAsWritten: Text.nullable(),
   urgency: Urgency,
   homeCollectionRequested: z.boolean(),
+  timeWish: TimeWish.nullable(),
 });
 
 export const IntakeRecord = z.discriminatedUnion("kind", [ReferralRecord, TestOrder]);
 export type IntakeRecord = z.infer<typeof IntakeRecord>;
 
-// Fields still nullable below (phone, insuranceMemberId, preferredLocation) are optional details.
+// Fields still nullable below (phone, insuranceMemberId, preferredLocation, timeWish) are optional details.
 
 export const PatientRef = ExtractedPatient.extend({
   givenName: Text,

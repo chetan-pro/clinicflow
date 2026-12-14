@@ -6,6 +6,8 @@ import { createPatient, searchPatient } from "@clinicflow/tools/patients";
 import { checkEligibility } from "@clinicflow/tools/payer";
 import type { ToolResult } from "@clinicflow/tools/result";
 import { findSlots, findTestSlots } from "@clinicflow/tools/slots";
+import { chooseSlots, type SlotSearch } from "./choose-slots.ts";
+import { clinicDate } from "./clinic-time.ts";
 import { draftMessage } from "./draft.ts";
 import { extractReferral } from "./extract.ts";
 import { afterMatch, idempotencyKey, newPatient, type Offer, type Run, type Step } from "./run.ts";
@@ -26,7 +28,7 @@ export const steps: Record<Step, StepFunction> = {
   send_report,
 
   async extract(run, services) {
-    const extracted = await extractReferral(services.model, run.text);
+    const extracted = await extractReferral(services.models.small, run.text);
     if (!extracted.ok) return extracted;
     const record = extracted.data;
     // Urgent comes first: even a note with details missing must reach a person at once.
@@ -77,25 +79,44 @@ export const steps: Record<Step, StepFunction> = {
   async find_slots(run, services) {
     const record = complete(run);
     const remarks = [...run.remarks];
-    let found = await findOffers(run, record, services, { asWished: true });
-    if (!found.ok && !found.error.retryable) {
-      const wish = wishIn(record);
-      if (wish) {
-        remarks.push(`The note asks for ${wish}, but: ${found.error.message}`);
-        found = await findOffers(run, record, services, { asWished: false });
+    const { timeWish } = record;
+    const place = placeWishIn(record);
+    const usual = { from: clinicDate(services.now()), to: clinicDate(services.now(), daysAhead(record)) };
+
+    // Only a wish in the doctor's own words needs a model. Without one, the earliest slot is the right one.
+    if (timeWish) {
+      const search: SlotSearch = ({ atPlaceAskedFor, ...window }) =>
+        findOffers(run, record, services, { ...window, asWished: atPlaceAskedFor });
+      const chosen = await chooseSlots(services.models.large, { timeWish, place, today: services.now() }, search);
+      if (!chosen.ok) return chosen;
+      const [first] = chosen.data;
+      if (first) {
+        remarks.push(`Chosen for what the note says: "${timeWish}"`);
+        if (clinicDate(new Date(first.start)) > usual.to) {
+          remarks.push(`This is later than the ${daysAhead(record)} days we search for a visit marked "${record.urgency}"`);
+        }
+        if (!isAtPlaceAskedFor(record, first)) remarks.push(`The note asks for ${place}, but this one is elsewhere`);
+        return next("propose", { slots: chosen.data, remarks });
       }
+      remarks.push(`No free time was found that fits what the note says: "${timeWish}"`);
+    }
+
+    let found = await findOffers(run, record, services, { ...usual, asWished: true });
+    if (!found.ok && !found.error.retryable && place) {
+      remarks.push(`The note asks for ${place}, but: ${found.error.message}`);
+      found = await findOffers(run, record, services, { ...usual, asWished: false });
     }
     return found.ok ? next("propose", { slots: found.data, remarks }) : found;
   },
 
-  async propose(run, { model }) {
+  async propose(run, { models }) {
     const [slot, ...otherSlots] = run.slots as [Offer, ...Offer[]];
     const { fhirId, name } = run.patient!;
     const record = complete(run);
     const prep = run.test ? getPrepInstructions(run.test.testCode) : null;
     if (prep && !prep.ok) return prep;
     const draft = await draftMessage(
-      model,
+      models.small,
       {
         patientGivenName: record.patient.givenName,
         what: record.kind === "test_order" ? run.test!.name : `${record.specialty} appointment`,
@@ -168,33 +189,35 @@ export const steps: Record<Step, StepFunction> = {
 const missingText = (fields: string[]) => `Missing: ${fields.join(", ")}`;
 
 /** The place the note asks for, if it asks for one. */
-function wishIn(record: CompleteIntakeRecord): string | null {
+function placeWishIn(record: CompleteIntakeRecord): string | null {
   if (record.kind === "test_order") return record.homeCollectionRequested ? "a sample taken at home" : null;
   return record.preferredLocation;
+}
+
+function isAtPlaceAskedFor(record: CompleteIntakeRecord, offer: Offer): boolean {
+  if (record.kind === "test_order") return offer.atHome === record.homeCollectionRequested;
+  return offer.place.toLowerCase().includes(record.preferredLocation?.toLowerCase() ?? "");
+}
+
+function daysAhead({ urgency }: CompleteIntakeRecord): number {
+  if (urgency === "urgent") throw new Error("An urgent note must never reach this step");
+  return DAYS_AHEAD[urgency];
 }
 
 async function findOffers(
   run: Run,
   record: CompleteIntakeRecord,
-  { fhir, now }: Services,
-  { asWished }: { asWished: boolean },
+  { fhir }: Services,
+  { asWished, ...window }: { asWished: boolean; from: string; to: string; hours?: { from: string; to: string } },
 ): Promise<ToolResult<Offer[]>> {
-  if (record.urgency === "urgent") throw new Error("An urgent note must never reach this step");
-  const days = { from: clinicDate(now()), to: clinicDate(now(), DAYS_AHEAD[record.urgency]) };
   if (record.kind === "test_order") {
     const atHome = asWished && record.homeCollectionRequested;
-    const found = await findTestSlots(fhir, { testCode: run.test!.testCode, homeCollection: atHome, ...days });
+    const found = await findTestSlots(fhir, { testCode: run.test!.testCode, homeCollection: atHome, ...window });
     return found.ok ? { ok: true, data: found.data.map((slot) => ({ ...slot, practitioner: null, atHome })) } : found;
   }
   const location = asWished ? record.preferredLocation : null;
-  const found = await findSlots(fhir, { specialty: record.specialty, ...days, ...(location && { location }) });
+  const found = await findSlots(fhir, { specialty: record.specialty, ...window, ...(location && { location }) });
   if (!found.ok) return found;
   const offers = found.data.map(({ location: place, ...slot }) => ({ ...slot, place, atHome: false }));
   return { ok: true, data: offers };
-}
-
-/** The date at the clinic, which can be a day ahead of the server's. */
-function clinicDate(now: Date, daysLater = 0): string {
-  const CLINIC_OFFSET_MINUTES = 330; // +05:30, with no summer time
-  return new Date(now.getTime() + CLINIC_OFFSET_MINUTES * 60_000 + daysLater * 86_400_000).toISOString().slice(0, 10);
 }

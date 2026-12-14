@@ -16,6 +16,7 @@ const referral = {
   reason: "Chest pain on exertion",
   urgency: "routine",
   preferredLocation: null,
+  timeWish: null,
 };
 
 const testOrder = {
@@ -25,6 +26,7 @@ const testOrder = {
   testNameAsWritten: "lipid profile",
   urgency: "routine",
   homeCollectionRequested: true,
+  timeWish: null,
 };
 
 const withPatient = (changes: object) => ({

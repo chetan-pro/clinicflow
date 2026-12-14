@@ -61,3 +61,21 @@ test("a test gets the right kind of slot, and a home visit only if the catalog a
   assert.equal(await find("MRI-KNEE", true), "NO_HOME_COLLECTION");
   assert.equal(await find("MRI-BRAIN", false), "NOT_IN_CATALOG");
 });
+
+test("can keep only the slots at some hours, in clinic time whatever offset the server uses", async () => {
+  const at = (id: string, start: string) => ({ ...answer[0], id, start });
+  const { fhir, valuesOf } = fakeFhir([
+    at("early", "2030-01-07T09:00:00+05:30"),
+    at("first", "2030-01-07T15:00:00+05:30"),
+    at("inUtc", "2030-01-07T10:30:00Z"), // 16:00 at the clinic
+    at("late", "2030-01-07T16:30:00+05:30"),
+    ...answer.slice(1),
+  ]);
+  const wanted = { from: "2030-01-07", to: "2030-01-08", specialty: "cardiology" as const };
+  const found = await findSlots(fhir, { ...wanted, hours: { from: "15:00", to: "16:00" } });
+  assert.deepEqual(found.ok && found.data.map((s) => s.slotId), ["first", "inUtc"]);
+  assert.ok(Number(valuesOf("_count")[0]) > 5, "the first 5 may all be at the wrong time");
+
+  const none = await findSlots(fhir, { ...wanted, hours: { from: "18:00", to: "20:00" } });
+  assert.match(none.ok ? "" : none.error.message, /between 18:00 and 20:00/);
+});

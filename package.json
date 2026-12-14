@@ -16,7 +16,8 @@
     "seed": "node infra/seed-fhir.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"{apps,packages}/**/*.test.ts\"",
-    "try:extraction": "node --env-file=.env packages/agent/try-extraction.ts"
+    "try:extraction": "node --env-file=.env packages/agent/try-extraction.ts",
+    "try:slots": "node --env-file=.env packages/agent/try-slots.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",

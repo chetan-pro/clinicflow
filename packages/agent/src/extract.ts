@@ -19,7 +19,8 @@ Rules:
 - urgency: "urgent" if the note says urgent, emergency or today. "soon" if it asks for a visit within days or a week. Otherwise "routine". Judge by what the doctor asks for, not by how serious the symptoms sound.
 - testNameAsWritten: the complete test name as written, with the side of the body. If several tests are named, copy them all.
 - homeCollectionRequested: true only if the note asks for the sample to be taken at the patient's home.
-- preferredLocation: the area or branch the note asks for.`;
+- preferredLocation: the area or branch the note asks for.
+- timeWish: what the note says about the days or times that suit the patient, copied in its own words, such as "any weekday except Tuesday". How soon the visit is needed belongs in urgency, not here.`;
 
 /** Turns a note into a record. It has no tools and takes no action, so a hidden instruction has nothing to use. */
 export function extractReferral(model: Model, text: string): Promise<ToolResult<IntakeRecord>> {

@@ -6,10 +6,10 @@ import { draftMissingInfoRequest } from "@clinicflow/tools/messages";
 const patient = { givenName: null, familyName: null, birthDate: null, phone: null, insuranceMemberId: null };
 const doctor = { name: null, clinic: null };
 const emptyReferral = IntakeRecord.parse({
-  kind: "specialist_referral", patient, referringDoctor: doctor, specialty: null, reason: null, urgency: "routine", preferredLocation: null,
+  kind: "specialist_referral", patient, referringDoctor: doctor, specialty: null, reason: null, urgency: "routine", preferredLocation: null, timeWish: null,
 });
 const emptyOrder = IntakeRecord.parse({
-  kind: "test_order", patient, orderingDoctor: doctor, testNameAsWritten: null, urgency: "routine", homeCollectionRequested: false,
+  kind: "test_order", patient, orderingDoctor: doctor, testNameAsWritten: null, urgency: "routine", homeCollectionRequested: false, timeWish: null,
 });
 
 test("asks the doctor for exactly what is missing", () => {

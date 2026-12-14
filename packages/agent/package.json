@@ -4,6 +4,7 @@
   "license": "MIT",
   "type": "module",
   "exports": {
+    "./choose-slots": "./src/choose-slots.ts",
     "./config": "./src/config.ts",
     "./draft": "./src/draft.ts",
     "./engine": "./src/engine.ts",

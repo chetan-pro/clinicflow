@@ -1,13 +1,13 @@
 // Runs every synthetic note through the real model and compares the answer with the correct one.
 // This costs money. Run it with: npm run try:extraction
 import { isDeepStrictEqual } from "node:util";
-import { smallModelConfig } from "@clinicflow/agent/config";
+import { modelConfig } from "@clinicflow/agent/config";
 import { extractReferral } from "@clinicflow/agent/extract";
 import { createModel, type ModelCall } from "@clinicflow/agent/model";
 import notes from "../../data/referrals/notes.json" with { type: "json" };
 
 const calls: ModelCall[] = [];
-const config = smallModelConfig(process.env);
+const config = modelConfig(process.env, "small");
 const model = createModel({ ...config, onCall: (call) => calls.push(call) });
 console.log(`${notes.length} notes, ${config.provider}, ${config.model}\n`);
 

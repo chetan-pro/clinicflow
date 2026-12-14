@@ -16,7 +16,7 @@ function fakeModel(...answers: string[]) {
     async answer({ instructions, input }) {
       asked.push({ instructions, input });
       const text = JSON.stringify({ answer: answers.shift() });
-      return { ok: true, data: { text, end: "complete", inputTokens: 1, outputTokens: 1 } };
+      return { ok: true, data: { text, end: "complete", toolCalls: [], turn: [], inputTokens: 1, outputTokens: 1 } };
     },
   };
   return { model, asked };

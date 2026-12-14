@@ -18,7 +18,13 @@ const Practitioner = z.object({
 const Location = z.object({ resourceType: z.literal("Location"), id: z.string(), name: z.string() });
 const SlotSearchResult = z.array(z.discriminatedUnion("resourceType", [Slot, Schedule, Practitioner, Location]));
 
-type Window = { from: string; to: string; location?: string };
+type Window = {
+  from: string;
+  to: string;
+  location?: string;
+  /** Only slots that start between these clinic times (HH:MM), both included. */
+  hours?: { from: string; to: string };
+};
 
 export type FreeSlot = { slotId: string; start: string; practitioner: string; location: string };
 
@@ -56,6 +62,9 @@ export async function findTestSlots(
   return { ok: true, data: slots };
 }
 
+const timeFormat = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" });
+const clinicTime = (start: string) => timeFormat.format(new Date(start)); // such as "15:00"
+
 async function searchFreeSlots(
   fhir: FhirReader,
   filter: SearchParams[number],
@@ -71,7 +80,8 @@ async function searchFreeSlots(
     ["start", `ge${earliest.toISOString()}`],
     ["start", `le${wanted.to}T23:59:59${CLINIC_UTC_OFFSET}`],
     ["_sort", "start"],
-    ["_count", String(MAX_SLOTS)],
+    // FHIR can not search by time of day, so with `hours` we fetch every slot and choose here.
+    ["_count", String(wanted.hours ? 200 : MAX_SLOTS)],
     // Bring back the calendar, doctor and place in the same answer.
     ["_include", "Slot:schedule"],
     ["_include:iterate", "Schedule:actor"],
@@ -80,12 +90,15 @@ async function searchFreeSlots(
     params.push(["schedule.actor:Location.name:contains", escapeSearchValue(wanted.location)]);
   }
 
-  const search = await fhir.search("Slot", params);
+  const search = await fhir.search("Slot", params, { allPages: wanted.hours !== undefined });
   if (!search.ok) return search;
 
   const resources = SlotSearchResult.parse(search.data);
   const byReference = new Map(resources.map((r) => [`${r.resourceType}/${r.id}`, r]));
-  const slots = resources.filter((r) => r.resourceType === "Slot").map((slot) => {
+  const inHours = ({ start }: { start: string }) =>
+    !wanted.hours || (clinicTime(start) >= wanted.hours.from && clinicTime(start) <= wanted.hours.to);
+  const found = resources.filter((r) => r.resourceType === "Slot").filter(inHours).slice(0, MAX_SLOTS);
+  const slots = found.map((slot) => {
     const schedule = byReference.get(slot.schedule.reference);
     const actors =
       schedule?.resourceType === "Schedule" ? schedule.actor.map((a) => byReference.get(a.reference)) : [];
@@ -98,12 +111,13 @@ async function searchFreeSlots(
 
   if (slots.length === 0) {
     const where = wanted.location ? ` at "${wanted.location}"` : "";
+    const when = wanted.hours ? ` between ${wanted.hours.from} and ${wanted.hours.to}` : "";
     return {
       ok: false,
       error: {
         code: "NO_SLOTS",
         retryable: false,
-        message: `No free ${what} slots${where} from ${wanted.from} to ${wanted.to}`,
+        message: `No free ${what} slots${where} from ${wanted.from} to ${wanted.to}${when}`,
       },
     };
   }

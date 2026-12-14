@@ -1,5 +1,6 @@
 import type { ToolResult } from "@clinicflow/tools/result";
 import { z } from "zod";
+import { clinicWhen } from "./clinic-time.ts";
 import { ask, type Model } from "./model.ts";
 
 export type Visit = {
@@ -17,15 +18,6 @@ Rules:
 - Two to four short, warm and plain sentences. No subject line and no signature.
 - Add nothing that is not in the visit details. No medical advice, no preparation instructions, no phone numbers, no links.`;
 
-const whenFormat = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "Asia/Kolkata",
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-});
-const timeFormat = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });
-
 /**
  * Drafts the confirmation for the coordinator to approve. The model writes only the wording. Code checks that every
  * fact is in it and no other number is, and adds the preparation text itself, word for word from the catalog.
@@ -35,12 +27,10 @@ export async function draftMessage(
   visit: Visit,
   prepText: string | null,
 ): Promise<ToolResult<{ text: string }>> {
-  const start = new Date(visit.start);
   const facts = {
     patient: visit.patientGivenName,
     visit: visit.what,
-    date: whenFormat.format(start).replace(",", ""),
-    time: timeFormat.format(start).replace(/\s/g, " "), // some versions put a special space before AM
+    ...clinicWhen(visit.start),
     place: visit.place,
     ...(visit.practitioner && { with: visit.practitioner }),
   };
