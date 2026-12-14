@@ -78,7 +78,7 @@ export type Run = {
   outcome: { code: string; message: string } | null; // why the run stopped
   stepsSinceDecision: number;
   tokensUsed: number;
-  history: { at: string; event: string; result: string }[];
+  history: { at: string; kind: "step" | "decision" | "answer"; event: string; result: string }[];
 };
 
 export function startRun(id: string, text: string): Run {
@@ -131,7 +131,7 @@ export function decide(
       proposal: null,
       stepsSinceDecision: 0,
       ...change,
-      history: [...run.history, { at: answer.at.toISOString(), event: decision.action, result: `by ${answer.by}` }],
+      history: [...run.history, { at: answer.at.toISOString(), kind: "decision", event: decision.action, result: `by ${answer.by}` }],
     },
   });
 

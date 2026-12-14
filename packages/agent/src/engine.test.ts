@@ -41,9 +41,9 @@ test("after a crash at any point, the run ends the same, with one booking and on
     let saves = 0;
     const crashing: Engine = {
       ...engine,
-      save: async (run) => {
+      save: async (run, calls) => {
         if (++saves === crashAt) throw new Error("the power went out before this was saved");
-        await engine.save(run);
+        await engine.save(run, calls);
       },
     };
     let last = startRun("r1", "note");

@@ -128,11 +128,9 @@ The worker pauses before any write and waits for the coordinator's decision, whi
 
 | Table | Holds |
 | --- | --- |
-| `runs` | One row per referral: status, current step, cost, timings |
-| `steps` | Each step's input, output and model usage |
-| `tool_calls` | Tool name, arguments, result, status, retries, idempotency key |
+| `runs` | One row per referral: its whole state, status and version |
 | `approvals` | What was proposed, the coordinator's decision and any edits |
-| `audit_events` | Append-only log of everything that happened in a run |
+| `audit_events` | Append-only log of everything that happened in a run: steps, tool calls with arguments and idempotency keys, model calls with tokens, decisions |
 
 ## Safety, privacy and reliability
 
@@ -237,7 +235,7 @@ The stack stays in TypeScript and Node.js end to end, with Docker Compose runnin
 | LLM | OpenAI and Anthropic from day one, both through one small adapter with native tool calling |
 | Validation | Zod schemas for every model output and tool input |
 | Run queue | BullMQ on Redis |
-| Storage | Postgres for runs, steps, tool calls, approvals and audit events |
+| Storage | Postgres for runs, approvals and audit events |
 | Healthcare data | HAPI FHIR server (Docker) loaded with Synthea patients |
 | Approval screen | Simple server-rendered pages served by the API |
 | Tracing | OpenTelemetry to self-hosted Langfuse |
@@ -251,6 +249,7 @@ clinicflow/
     console/        server-rendered approval pages
   packages/
     agent/          state machine, prompts, model adapter
+    runs/           runs, approvals and audit log in Postgres; the queue
     tools/          FHIR, eligibility and messaging tools
     evals/          eval runner, scorers, baseline
     telemetry/      OpenTelemetry setup and PII masking

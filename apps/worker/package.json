@@ -1,0 +1,14 @@
+{
+  "name": "@clinicflow/worker",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@clinicflow/agent": "*",
+    "@clinicflow/runs": "*",
+    "@clinicflow/tools": "*"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3"
+  }
+}

@@ -11,6 +11,7 @@
     "./extract": "./src/extract.ts",
     "./model": "./src/model.ts",
     "./run": "./src/run.ts",
+    "./step": "./src/step.ts",
     "./waiting": "./src/waiting.ts"
   },
   "dependencies": {

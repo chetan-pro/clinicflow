@@ -1,0 +1,22 @@
+{
+  "name": "@clinicflow/runs",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./db": "./src/db.ts",
+    "./queue": "./src/queue.ts",
+    "./store": "./src/store.ts"
+  },
+  "dependencies": {
+    "@clinicflow/agent": "*",
+    "@clinicflow/tools": "*",
+    "bullmq": "^6.7.14",
+    "ioredis": "^6.2.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@types/pg": "^8.23.1"
+  }
+}

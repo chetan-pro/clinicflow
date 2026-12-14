@@ -10,8 +10,8 @@ import { chooseSlots, type SlotSearch } from "./choose-slots.ts";
 import { clinicDate } from "./clinic-time.ts";
 import { draftMessage } from "./draft.ts";
 import { extractReferral } from "./extract.ts";
-import { afterMatch, idempotencyKey, newPatient, type Offer, type Run, type Step } from "./run.ts";
-import { approved, askDoctor, complete, end, handOver, next, propose, type Services, type StepFunction, wait } from "./step.ts";
+import { afterMatch, newPatient, type Offer, type Run, type Step } from "./run.ts";
+import { approved, askDoctor, complete, end, handOver, next, propose, type Services, type StepFunction, wait, withKey } from "./step.ts";
 import { look_up_test, propose_report, request_prior_auth, send_report } from "./test-order.ts";
 
 // A clear match is nearly certain (0.9) and has no rival that could be the same person (0.75).
@@ -28,7 +28,7 @@ export const steps: Record<Step, StepFunction> = {
   send_report,
 
   async extract(run, services) {
-    const extracted = await extractReferral(services.models.small, run.text);
+    const extracted = await services.tool("extract_referral", {}, () => extractReferral(services.models.small, run.text));
     if (!extracted.ok) return extracted;
     const record = extracted.data;
     // Urgent comes first: even a note with details missing must reach a person at once.
@@ -40,9 +40,9 @@ export const steps: Record<Step, StepFunction> = {
     return askDoctor(run, services, record, missingText(missing), draftMissingInfoRequest(record, missing));
   },
 
-  async match_patient(run, { fhir }) {
+  async match_patient(run, { fhir, tool }) {
     const wanted = complete(run).patient;
-    const search = await searchPatient(fhir, wanted);
+    const search = await tool("search_patient", wanted, () => searchPatient(fhir, wanted));
     if (!search.ok) return search;
     const candidates = search.data;
     if (candidates.length === 0) return next(afterMatch(run), { patient: newPatient(run) });
@@ -67,7 +67,8 @@ export const steps: Record<Step, StepFunction> = {
       return askDoctor(run, services, record, missingText(missing), draftMissingInfoRequest(record, missing));
     }
     const serviceType = record.kind === "test_order" ? run.test!.testCode : record.specialty;
-    const check = await checkEligibility(services.payer, { memberId, serviceType });
+    const question = { memberId, serviceType };
+    const check = await services.tool("check_eligibility", question, () => checkEligibility(services.payer, question));
     if (!check.ok) return check;
     if (!check.data.eligible) return handOver("NOT_ELIGIBLE", check.data.reason);
     if (!run.test?.needsPriorAuth) return next("find_slots");
@@ -109,51 +110,48 @@ export const steps: Record<Step, StepFunction> = {
     return found.ok ? next("propose", { slots: found.data, remarks }) : found;
   },
 
-  async propose(run, { models }) {
+  async propose(run, { models, tool }) {
     const [slot, ...otherSlots] = run.slots as [Offer, ...Offer[]];
     const { fhirId, name } = run.patient!;
     const record = complete(run);
-    const prep = run.test ? getPrepInstructions(run.test.testCode) : null;
+    const testCode = run.test?.testCode;
+    const prep = testCode ? await tool("get_prep_instructions", { testCode }, () => getPrepInstructions(testCode)) : null;
     if (prep && !prep.ok) return prep;
-    const draft = await draftMessage(
-      models.small,
-      {
-        patientGivenName: record.patient.givenName,
-        what: record.kind === "test_order" ? run.test!.name : `${record.specialty} appointment`,
-        start: slot.start,
-        place: slot.atHome ? "your home" : slot.place,
-        practitioner: slot.practitioner && `Dr. ${slot.practitioner}`,
-      },
-      prep?.data.text ?? null,
-    );
+    const visit = {
+      patientGivenName: record.patient.givenName,
+      what: record.kind === "test_order" ? run.test!.name : `${record.specialty} appointment`,
+      start: slot.start,
+      place: slot.atHome ? "your home" : slot.place,
+      practitioner: slot.practitioner && `Dr. ${slot.practitioner}`,
+    };
+    const prepText = prep?.data.text ?? null;
+    const draft = await tool("draft_message", { ...visit, prepText }, () => draftMessage(models.small, visit, prepText));
     if (!draft.ok) return draft;
     const { remarks } = run;
     const message = draft.data.text;
     return propose(run, { kind: "booking", patient: { fhirId, name }, slot, otherSlots, message, remarks });
   },
 
-  async request_info(run, { fhir, messaging }) {
+  async request_info(run, { fhir, messaging, tool }) {
     const { doctorFhirId, text } = approved(run, "request_info");
-    const message = { recipientFhirId: doctorFhirId, text };
-    const sent = await requestMissingInfo(fhir, messaging, {
-      ...message,
-      idempotencyKey: idempotencyKey(run, "request_info", message),
-    });
+    const message = withKey(run, { recipientFhirId: doctorFhirId, text });
+    const sent = await tool("request_missing_info", message, () => requestMissingInfo(fhir, messaging, message));
     return sent.ok ? wait("awaiting_info") : sent;
   },
 
-  async create_patient(run, { fhir }) {
+  async create_patient(run, { fhir, tool }) {
     approved(run, "booking");
     const { patient } = complete(run);
-    const created = await createPatient(fhir, patient, idempotencyKey(run, "create_patient", patient));
+    const args = withKey(run, patient);
+    const created = await tool("create_patient", args, () => createPatient(fhir, patient, args.idempotencyKey));
     return created.ok ? next("book", { patient: { ...run.patient!, fhirId: created.data.fhirId } }) : created;
   },
 
-  async book(run, { fhir }) {
+  async book(run, { fhir, tool }) {
     const { slot } = approved(run, "booking");
     const record = complete(run);
     const { slotId, start: visitStart } = slot;
-    const visit = {
+    const visit = withKey(run, {
       slotId,
       patientFhirId: run.patient!.fhirId!,
       ...(record.kind === "test_order"
@@ -166,8 +164,8 @@ export const steps: Record<Step, StepFunction> = {
             },
           }
         : { reason: record.reason }),
-    };
-    const booked = await bookAppointment(fhir, { ...visit, idempotencyKey: idempotencyKey(run, "book", visit) });
+    });
+    const booked = await tool("book_appointment", visit, () => bookAppointment(fhir, visit));
     if (booked.ok) return next("send_message", { booking: { ...booked.data, visitStart } });
     // Somebody else got the slot while this run waited. Find another one and ask again.
     if (booked.error.code !== "SLOT_TAKEN") return booked;
@@ -175,12 +173,9 @@ export const steps: Record<Step, StepFunction> = {
     return next("find_slots", { approved: null, slots: [], remarks, event: "SLOT_TAKEN" });
   },
 
-  async send_message(run, { fhir, messaging }) {
-    const message = { recipientFhirId: run.patient!.fhirId!, text: approved(run, "booking").message };
-    const sent = await sendMessage(fhir, messaging, {
-      ...message,
-      idempotencyKey: idempotencyKey(run, "send_message", message),
-    });
+  async send_message(run, { fhir, messaging, tool }) {
+    const message = withKey(run, { recipientFhirId: run.patient!.fhirId!, text: approved(run, "booking").message });
+    const sent = await tool("send_message", message, () => sendMessage(fhir, messaging, message));
     if (!sent.ok) return sent;
     return run.test ? wait("awaiting_report") : end("done", "BOOKED", "Booked and confirmed");
   },
@@ -207,16 +202,18 @@ function daysAhead({ urgency }: CompleteIntakeRecord): number {
 async function findOffers(
   run: Run,
   record: CompleteIntakeRecord,
-  { fhir }: Services,
+  { fhir, tool }: Services,
   { asWished, ...window }: { asWished: boolean; from: string; to: string; hours?: { from: string; to: string } },
 ): Promise<ToolResult<Offer[]>> {
   if (record.kind === "test_order") {
     const atHome = asWished && record.homeCollectionRequested;
-    const found = await findTestSlots(fhir, { testCode: run.test!.testCode, homeCollection: atHome, ...window });
+    const wanted = { testCode: run.test!.testCode, homeCollection: atHome, ...window };
+    const found = await tool("find_test_slots", wanted, () => findTestSlots(fhir, wanted));
     return found.ok ? { ok: true, data: found.data.map((slot) => ({ ...slot, practitioner: null, atHome })) } : found;
   }
   const location = asWished ? record.preferredLocation : null;
-  const found = await findSlots(fhir, { specialty: record.specialty, ...window, ...(location && { location }) });
+  const wanted = { specialty: record.specialty, ...window, ...(location && { location }) };
+  const found = await tool("find_slots", wanted, () => findSlots(fhir, wanted));
   if (!found.ok) return found;
   const offers = found.data.map(({ location: place, ...slot }) => ({ ...slot, place, atHome: false }));
   return { ok: true, data: offers };

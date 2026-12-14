@@ -4,13 +4,15 @@ import type { Run } from "./run.ts";
 import { end, next, type Services, type StepResult } from "./step.ts";
 import { afterPriorAuth } from "./test-order.ts";
 
+type WaitingServices = Omit<Services, "models" | "messaging" | "tool">;
+
 const REPORT_DAYS = 30; // after the visit
 
 /**
  * Looks whether the insurer or the lab has answered a waiting run. Returns the changed run, or null if there is
  * nothing new. A wait can be checked thousands of times, so checks without news are not saved or recorded.
  */
-export async function checkWaiting(run: Run, services: Omit<Services, "models" | "messaging">): Promise<Run | null> {
+export async function checkWaiting(run: Run, services: WaitingServices): Promise<Run | null> {
   const news = await look(run, services);
   if (!news) return null;
   if (!news.ok) {
@@ -26,10 +28,10 @@ const changed = (run: Run, at: Date, change: Partial<Run>): Run => ({
   status: "running",
   stepsSinceDecision: 0,
   ...change,
-  history: [...run.history, { at: at.toISOString(), event: run.status, result: change.outcome?.code ?? "ok" }],
+  history: [...run.history, { at: at.toISOString(), kind: "answer", event: run.status, result: change.outcome?.code ?? "ok" }],
 });
 
-async function look(run: Run, { fhir, payer, now }: Omit<Services, "models" | "messaging">): Promise<StepResult | null> {
+async function look(run: Run, { fhir, payer, now }: WaitingServices): Promise<StepResult | null> {
   if (run.status === "awaiting_prior_auth") {
     const answer = await getPriorAuthStatus(payer, run.priorAuthId!);
     if (!answer.ok) return answer;

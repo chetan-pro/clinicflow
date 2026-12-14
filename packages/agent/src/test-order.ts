@@ -2,15 +2,16 @@ import { lookupTest } from "@clinicflow/tools/catalog";
 import { draftUnknownTestRequest } from "@clinicflow/tools/messages";
 import { checkPriorAuth } from "@clinicflow/tools/payer";
 import { draftReportMessage, sendResultToOrderer } from "@clinicflow/tools/reports";
-import { idempotencyKey, type Run } from "./run.ts";
-import { approved, askDoctor, complete, end, findSender, handOver, next, propose, type StepFunction, wait } from "./step.ts";
+import type { Run } from "./run.ts";
+import { approved, askDoctor, complete, end, findSender, handOver, next, propose, type StepFunction, wait, withKey } from "./step.ts";
 
 // The steps that only a test order has. The steps it shares with a referral are in steps.ts.
 
 export const look_up_test: StepFunction = async (run, services) => {
   const record = complete(run);
   if (record.kind !== "test_order") throw new Error("Only a test order has a test to look up");
-  const test = lookupTest(record.testNameAsWritten);
+  const { testNameAsWritten } = record;
+  const test = await services.tool("lookup_test", { testNameAsWritten }, () => lookupTest(testNameAsWritten));
   if (!test.ok) return askDoctor(run, services, record, test.error.message, draftUnknownTestRequest(record));
 
   // The report goes back to this doctor, so they must be on record before anything is booked.
@@ -20,13 +21,10 @@ export const look_up_test: StepFunction = async (run, services) => {
   return next("check_eligibility", { test: { testCode, name, needsPriorAuth, doctorFhirId: doctor.data.fhirId } });
 };
 
-export const request_prior_auth: StepFunction = async (run, { payer }) => {
+export const request_prior_auth: StepFunction = async (run, { payer, tool }) => {
   const { memberId, testCode } = approved(run, "prior_auth");
-  const request = { memberId, testCode };
-  const answer = await checkPriorAuth(payer, {
-    ...request,
-    idempotencyKey: idempotencyKey(run, "request_prior_auth", request),
-  });
+  const request = withKey(run, { memberId, testCode });
+  const answer = await tool("check_prior_auth", request, () => checkPriorAuth(payer, request));
   if (!answer.ok) return answer;
   if (!answer.data.required) return next("find_slots");
   return afterPriorAuth(answer.data.status, { priorAuthId: answer.data.authId });
@@ -47,12 +45,9 @@ export const propose_report: StepFunction = async (run, { fhir }) => {
   return propose(run, { kind: "send_report", reportId, doctorFhirId, text });
 };
 
-export const send_report: StepFunction = async (run, { fhir, messaging }) => {
+export const send_report: StepFunction = async (run, { fhir, messaging, tool }) => {
   const { reportId: diagnosticReportId, text } = approved(run, "send_report");
-  const message = { diagnosticReportId, text };
-  const sent = await sendResultToOrderer(fhir, messaging, {
-    ...message,
-    idempotencyKey: idempotencyKey(run, "send_report", message),
-  });
+  const message = withKey(run, { diagnosticReportId, text });
+  const sent = await tool("send_result_to_orderer", message, () => sendResultToOrderer(fhir, messaging, message));
   return sent.ok ? end("done", "REPORT_SENT", "The ordering doctor was told that the report is ready") : sent;
 };

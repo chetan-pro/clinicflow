@@ -5,7 +5,7 @@ import { checkComplete, type CompleteIntakeRecord, type IntakeRecord } from "@cl
 import type { ToolResult } from "@clinicflow/tools/result";
 import type { ModelSize } from "./config.ts";
 import type { Model } from "./model.ts";
-import type { Proposal, Run, Step } from "./run.ts";
+import { idempotencyKey, type Proposal, type Run, type Step } from "./run.ts";
 
 export type Services = {
   fhir: FhirClient;
@@ -13,7 +13,17 @@ export type Services = {
   messaging: Service;
   models: Record<ModelSize, Model>;
   now: () => Date;
+  /** Every tool is called through here, so that no call is missing from the audit log. */
+  tool: <T>(name: ToolName, args: object, call: () => ToolResult<T> | Promise<ToolResult<T>>) => Promise<ToolResult<T>>;
 };
+
+export type ToolName =
+  | "extract_referral" | "search_patient" | "create_patient" | "check_eligibility" | "find_slots"
+  | "book_appointment" | "draft_message" | "send_message" | "request_missing_info"
+  | "lookup_test" | "get_prep_instructions" | "check_prior_auth" | "find_test_slots" | "send_result_to_orderer";
+
+/** One call for the audit log: a tool by its name, or a model by its exact name. The result is "ok" or the error's code. */
+export type Call = { at: string; kind: "tool_call" | "model_call"; name: string; result: string; details: object };
 
 /**
  * What a step changes in the run. `event` is written to the history instead of "ok".
@@ -78,3 +88,9 @@ export function complete(run: Run): CompleteIntakeRecord {
   if (!check?.complete) throw new Error(`The step "${run.step}" needs a complete record`);
   return check.record;
 }
+
+/** Adds the key that makes this action safe to repeat. Every step that changes something sends its arguments this way. */
+export const withKey = <T extends object>(run: Run, args: T): T & { idempotencyKey: string } => ({
+  ...args,
+  idempotencyKey: idempotencyKey(run, run.step, args),
+});

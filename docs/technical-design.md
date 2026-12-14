@@ -8,7 +8,7 @@ A referral run moves through nine fixed states and pauses for the coordinator be
 
 ![A referral books nothing until the coordinator approves (Specialist referral run · 9 states, 5 exits)](images/referral-state-machine.png)
 
-When the coordinator picks a patient, the run continues from eligibility. Run statuses in Postgres: `running`, `awaiting_approval`, `awaiting_info`, `handed_over`, `rejected`, `done`.
+When the coordinator picks a patient, the run continues from eligibility. Run statuses: `running`, `awaiting_approval`, `awaiting_info`, `handed_over`, `rejected`, `done`.
 
 **How both workflows run** (`packages/agent/src/`: `run.ts`, `engine.ts`, `steps.ts`)
 
@@ -58,7 +58,37 @@ It shares its steps with the referral (`steps.ts`). Only these belong to a test 
 - MRI and CT always ask for approval first, because asking the insurer opens a request there.
 - If the order asks for a sample at home and the test can't be done there, or no home slot is free, the run offers the lab or imaging centre and tells the coordinator why.
 
-**How a waiting run continues:** `checkWaiting` (`waiting.ts`) looks at one run that waits for the insurer or the lab, and returns the changed run or nothing. A report counts only if its status is `final`, `amended` or `corrected` and its `basedOn` points to the run's `ServiceRequest`. If the other service is down, the next check tries again. A check without news is not saved. The worker will call it every 5 minutes for reports and every hour for prior approvals (not built yet). Extra run statuses: `awaiting_prior_auth`, `awaiting_report`, `report_not_received`.
+**How a waiting run continues:** `checkWaiting` (`waiting.ts`) looks at one run that waits for the insurer or the lab, and returns the changed run or nothing. A report counts only if its status is `final`, `amended` or `corrected` and its `basedOn` points to the run's `ServiceRequest`. If the other service is down, the next check tries again. A check without news is not saved. The worker calls it every 5 minutes for reports and every hour for prior approvals. Extra run statuses: `awaiting_prior_auth`, `awaiting_report`, `report_not_received`.
+
+## Storage, queue and worker
+
+Postgres is the only place that knows the state of a run. The queue only says "look at this run", so losing a job never loses a run.
+
+**Tables** (`packages/runs/src/store.ts`, created by the worker when it starts)
+
+| Table | Holds | Can change |
+| --- | --- | --- |
+| `runs` | The whole run as JSON, its status, a version number and the time of the next check | Yes |
+| `approvals` | The proposal exactly as it was, the decision with any edit, who and when | No |
+| `audit_events` | Every step, tool call, model call, decision and answer, in order | No |
+
+- **One save:** a step's new state and its audit events are written in one transaction. Both are stored, or neither.
+- **Version number:** a save works only if nobody else saved since the run was read. The slower worker, or the second of two coordinators, is refused.
+- **Append-only:** a trigger refuses to update, delete or truncate `approvals` and `audit_events`. The owner of the database can still switch the trigger off; a separate user without that right belongs to a real deployment.
+- **Tool calls** are recorded with their arguments, result code, time and idempotency key, **model calls** with the exact model name and tokens. If the program dies inside a step, that step's calls are not in the log. The step runs again with the same keys, and that second time is logged.
+- The database holds the synthetic patient details, as the approval screen needs them. Program logs carry only the run ID.
+
+**Queue** (`packages/runs/src/queue.ts`): BullMQ on Redis. A job holds only the run's ID, never patient details. The same run at the same version is one job, however often it is added.
+
+**Worker** (`apps/worker`): takes up to 5 runs at once and moves each one until it ends or has to wait. Any number of workers can run side by side.
+
+| What goes wrong | What happens |
+| --- | --- |
+| The worker dies in the middle of a run | BullMQ gives the job to another worker after 30 to 60 seconds. The run goes on from the last saved step |
+| A job is lost, or Redis is down when a run is added | Each run in `running` has a check time, 5 minutes after its last save. Every minute the worker queues what is due |
+| Two workers have the same run | Idempotency keys keep every change single, and the version number drops the slower save |
+| The worker is told to stop | It takes no new runs and finishes the current ones |
+| Redis or a setting is missing at the start | The worker stops with a clear error |
 
 ## Data schemas
 
@@ -298,7 +328,7 @@ The coordinator works from two server-rendered pages: a queue of runs waiting fo
 | Reject | The run closes with the reason given |
 | Take over | The run is marked as handled by a person; the agent does nothing more |
 
-Every decision writes a row to `approvals` and `audit_events`. Edits are stored as a before-and-after, so they can become new eval cases later.
+Every decision writes a row to `approvals` and `audit_events`. The proposal and the edit are stored side by side, so edits can become new eval cases later.
 
 ## Models and run limits
 
@@ -313,7 +343,7 @@ Each step uses the cheapest model that does it well, model names live in config 
 | Draft message | Small | Short, simple text |
 | Eval judge | Large, from the other provider | A model is less likely to favour its own output |
 
-**Config:** `OPENAI_MODEL_SMALL`, `OPENAI_MODEL_LARGE`, `ANTHROPIC_MODEL_SMALL`, `ANTHROPIC_MODEL_LARGE`, and `PROVIDER` to pick which one a run uses. Each holds the exact model name the provider publishes: the dated version where there is one, never a "latest" name. The name is stored on every run and in every baseline. A missing value stops the program at the start; there are no defaults.
+**Config:** `OPENAI_MODEL_SMALL`, `OPENAI_MODEL_LARGE`, `ANTHROPIC_MODEL_SMALL`, `ANTHROPIC_MODEL_LARGE`, and `PROVIDER` to pick which one a run uses. Each holds the exact model name the provider publishes: the dated version where there is one, never a "latest" name. The name is stored with every model call of a run, and in every baseline. A missing value stops the program at the start; there are no defaults.
 
 **How a model is called** (`packages/agent/src/model.ts`)
 

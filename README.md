@@ -13,7 +13,7 @@ It is built the way a production agent team would build it: tool calling inside 
 
 ## Status
 
-🚧 **In development.** Both workflows run in tests and against the local services, but not yet with a real model, and there is no API or screen. The sections below describe the planned design; this list shows what is built. Numbers in [Results](#results) will be filled in from real eval runs, never estimated.
+🚧 **In development.** Both workflows run in tests and against the local services, with a worker that survives crashes, but not yet with a real model, and there is no API or screen. The sections below describe the planned design; this list shows what is built. Numbers in [Results](#results) will be filled in from real eval runs, never estimated.
 
 - [ ] Week 1: Docker setup, synthetic data, all 14 tools
   - [x] Postgres, Redis and a FHIR R4 server start with one command
@@ -27,7 +27,7 @@ It is built the way a production agent team would build it: tool calling inside 
   - [x] Specialist referral: from the note to a booked visit, with approval, retries and crash recovery
   - [x] Test order: prior approval, preparation text, the wait for the report and the message to the doctor
   - [x] Slot choice by the model with tool calling, when the note has a wish about days or times (still to be run against a real model)
-  - [ ] Runs, approvals and audit log in Postgres; queue and worker
+  - [x] Runs, approvals and an append-only audit log in Postgres; queue and worker
   - [ ] API and approval screen
 - [ ] Week 3: 120-case eval suite and the CI release gate
 - [ ] Week 4: tracing, dashboard, online evals, 500-run replay, write-up
@@ -161,6 +161,7 @@ Postgres and Redis use these ports so they don't clash with copies you may alrea
 | `npm run seed` | Load the synthetic patients, doctors and slots; safe to run again |
 | `npm run typecheck` | Check the TypeScript types |
 | `npm test` | Run the unit tests; no API key needed |
+| `npm run worker` | Start the worker; needs `.env`. Until the API exists, nothing sends it notes |
 | `npm run try:extraction` | Read all 26 notes with a real model and compare with the correct answers; needs `.env` and costs money |
 | `npm run try:slots` | Let a real model choose slots for 6 wishes and check every one; needs `.env` and costs money |
 
@@ -176,8 +177,10 @@ Postgres and Redis use these ports so they don't clash with copies you may alrea
 clinicflow/
   apps/
     mock-services/      stand-ins for the insurer and the messaging provider
+    worker/             takes runs from the queue and moves them forward
   packages/
     agent/              state machine for both workflows, model adapter, and the parts that use a model
+    runs/               runs, approvals and audit log in Postgres; the queue
     tools/              intake schemas, missing-field check and the 12 tools that need no model
   data/
     catalog/            the 12 tests that can be ordered
@@ -197,7 +200,6 @@ clinicflow/
 ```
   apps/
     api/            Fastify API: referrals, runs, approvals
-    worker/         BullMQ worker that runs the agent
     console/        server-rendered approval pages
   packages/
     evals/          eval runner, scorers, baseline
