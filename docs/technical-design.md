@@ -103,6 +103,25 @@ One small mock service stands in for the insurance payer and the messaging provi
 - Messages are written to an `outbox` table in Postgres and never sent anywhere. Evals read them back with `GET /messages`.
 - An `X-Fault` header (`latency`, `error`, `timeout`) lets tests inject failures on any call.
 
+## Synthetic clinic data
+
+`npm run seed` loads a small hand-written clinic from `data/fhir/clinic.json` into the FHIR server. Every record carries the standard FHIR test-data label (`HTEST`).
+
+| What | FHIR resource | How many |
+| --- | --- | --- |
+| Patients | `Patient` | 20 |
+| Specialists (2 per specialty) and referring doctors (3) | `Practitioner` | 9 |
+| Clinics, lab and imaging centre | `Location` | 4 |
+| Calendars: one per specialist, one per kind of test slot | `Schedule` | 12 |
+| Bookable times, Monday to Saturday for the next 14 days | `Slot` | 720 (5 a day for each calendar) |
+
+- Some patients exist to test a hard case, such as two people with the same name and birth date. Their `testsThat` field says which.
+- The insurance member ID is stored on the patient as an identifier with the system `urn:clinicflow:member-id`.
+- A doctor's slot is found by `specialty`. A test slot is found by `service-type`: `lab`, `home-collection`, or the catalog code for imaging.
+- The script can run again at any time. People are written under fixed IDs. A slot is created only if it does not exist, so a booked slot stays booked.
+
+Synthea patients can be added later for volume.
+
 ## Test catalog
 
 The catalog holds 12 tests in `data/catalog/tests.json`. The agent can only order tests that are in it, and preparation text is returned exactly as written here.

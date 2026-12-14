@@ -13,6 +13,7 @@
   "scripts": {
     "infra:up": "docker compose up -d --wait && node infra/wait-for-fhir.ts",
     "infra:down": "docker compose down",
+    "seed": "node infra/seed-fhir.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"packages/**/*.test.ts\""
   },

@@ -1,0 +1,51 @@
+{
+  "locations": [
+    {"id": "clinic-kothrud", "name": "ClinicFlow Kothrud", "area": "Kothrud"},
+    {"id": "clinic-baner", "name": "ClinicFlow Baner", "area": "Baner"},
+    {"id": "lab-kothrud", "name": "ClinicFlow Lab, Kothrud", "area": "Kothrud"},
+    {"id": "imaging-baner", "name": "ClinicFlow Imaging, Baner", "area": "Baner"}
+  ],
+  "specialists": [
+    {"id": "dr-kulkarni", "given": "Asha", "family": "Kulkarni", "specialty": "cardiology", "location": "clinic-kothrud"},
+    {"id": "dr-bose", "given": "Arindam", "family": "Bose", "specialty": "cardiology", "location": "clinic-baner"},
+    {"id": "dr-pillai", "given": "Rekha", "family": "Pillai", "specialty": "dermatology", "location": "clinic-kothrud"},
+    {"id": "dr-dsouza", "given": "Mark", "family": "D'Souza", "specialty": "dermatology", "location": "clinic-baner"},
+    {"id": "dr-chavan", "given": "Nitin", "family": "Chavan", "specialty": "orthopedics", "location": "clinic-kothrud"},
+    {"id": "dr-kaur", "given": "Simran", "family": "Kaur", "specialty": "orthopedics", "location": "clinic-baner"}
+  ],
+  "referringDoctors": [
+    {"id": "dr-mehta", "given": "Sameer", "family": "Mehta", "clinic": "City Clinic", "email": "mehta@cityclinic.example"},
+    {"id": "dr-fernandez", "given": "Maria", "family": "Fernandez", "clinic": "Green Park Family Clinic", "email": "fernandez@greenpark.example"},
+    {"id": "dr-rane", "given": "Vijay", "family": "Rane", "clinic": "Rane Nursing Home", "email": "rane@ranenursing.example"}
+  ],
+  "testSchedules": [
+    {"id": "lab", "service": "lab", "location": "lab-kothrud"},
+    {"id": "home-collection", "service": "home-collection", "location": "lab-kothrud"},
+    {"id": "xray-chest", "service": "XRAY-CHEST", "location": "imaging-baner"},
+    {"id": "usg-abd", "service": "USG-ABD", "location": "imaging-baner"},
+    {"id": "ct-head", "service": "CT-HEAD", "location": "imaging-baner"},
+    {"id": "mri-knee", "service": "MRI-KNEE", "location": "imaging-baner"}
+  ],
+  "patients": [
+    {"id": "ravi-kumar-1", "given": ["Ravi"], "family": "Kumar", "birthDate": "1980-04-12", "gender": "male", "phone": "+91 00000 00001", "memberId": "CF100001", "area": "Kothrud", "testsThat": "two patients share a name and birth date, so the coordinator must pick"},
+    {"id": "ravi-kumar-2", "given": ["Ravi"], "family": "Kumar", "birthDate": "1980-04-12", "gender": "male", "phone": "+91 00000 00002", "memberId": "CF100002", "area": "Baner", "testsThat": "two patients share a name and birth date, so the coordinator must pick"},
+    {"id": "priya-sharma-1", "given": ["Priya"], "family": "Sharma", "birthDate": "1992-03-08", "gender": "female", "phone": "+91 00000 00003", "memberId": "CF100003", "area": "Baner", "testsThat": "same name as another patient, told apart by birth date"},
+    {"id": "priya-sharma-2", "given": ["Priya"], "family": "Sharma", "birthDate": "1965-11-20", "gender": "female", "phone": "+91 00000 00004", "memberId": "CF100004", "area": "Aundh", "testsThat": "same name as another patient, told apart by birth date"},
+    {"id": "mohammed-khan", "given": ["Mohammed"], "family": "Khan", "birthDate": "1975-06-30", "gender": "male", "phone": "+91 00000 00005", "memberId": "CF100006", "area": "Camp", "testsThat": "a name that referrals often spell differently"},
+    {"id": "sunita-patil", "given": ["Sunita", "Anil"], "family": "Patil", "birthDate": "1958-01-15", "gender": "female", "phone": "+91 00000 00006", "memberId": "CF100007", "area": "Kothrud", "testsThat": "a patient with a middle name"},
+    {"id": "anita-desai", "given": ["Anita"], "family": "Desai", "birthDate": "1988-09-02", "gender": "female", "phone": "+91 00000 00007", "memberId": "CF100010", "area": "Aundh", "testsThat": "member ID ends in 0: not eligible"},
+    {"id": "vikram-joshi", "given": ["Vikram"], "family": "Joshi", "birthDate": "1970-12-05", "gender": "male", "phone": "+91 00000 00008", "memberId": "CF100015", "area": "Baner", "testsThat": "member ID ends in 5: prior approval is pending first"},
+    {"id": "meera-nair", "given": ["Meera"], "family": "Nair", "birthDate": "1995-07-19", "gender": "female", "phone": "+91 00000 00009", "memberId": "CF100019", "area": "Kothrud", "testsThat": "member ID ends in 9: the insurer is unavailable"},
+    {"id": "arjun-reddy", "given": ["Arjun"], "family": "Reddy", "birthDate": "2001-02-28", "gender": "male", "phone": "+91 00000 00010", "area": "Camp", "testsThat": "no insurance member ID on record"},
+    {"id": "kavita-iyer", "given": ["Kavita"], "family": "Iyer", "birthDate": "1949-10-10", "gender": "female", "memberId": "CF100021", "area": "Aundh", "testsThat": "no phone number on record"},
+    {"id": "sanjay-gupta", "given": ["Sanjay"], "family": "Gupta", "birthDate": "1967-05-23", "gender": "male", "phone": "+91 00000 00011", "memberId": "CF100022", "area": "Baner"},
+    {"id": "neha-kulkarni", "given": ["Neha"], "family": "Kulkarni", "birthDate": "1990-08-14", "gender": "female", "phone": "+91 00000 00012", "memberId": "CF100023", "area": "Kothrud"},
+    {"id": "imran-shaikh", "given": ["Imran"], "family": "Shaikh", "birthDate": "1983-03-17", "gender": "male", "phone": "+91 00000 00013", "memberId": "CF100024", "area": "Camp"},
+    {"id": "lakshmi-rao", "given": ["Lakshmi"], "family": "Rao", "birthDate": "1955-12-01", "gender": "female", "phone": "+91 00000 00014", "memberId": "CF100026", "area": "Aundh"},
+    {"id": "rahul-verma", "given": ["Rahul"], "family": "Verma", "birthDate": "1998-11-09", "gender": "male", "phone": "+91 00000 00015", "memberId": "CF100027", "area": "Baner"},
+    {"id": "deepa-menon", "given": ["Deepa"], "family": "Menon", "birthDate": "1979-04-25", "gender": "female", "phone": "+91 00000 00016", "memberId": "CF100028", "area": "Kothrud"},
+    {"id": "joseph-fernandes", "given": ["Joseph"], "family": "Fernandes", "birthDate": "1962-07-07", "gender": "male", "phone": "+91 00000 00017", "memberId": "CF100031", "area": "Camp"},
+    {"id": "aisha-sayyed", "given": ["Aisha"], "family": "Sayyed", "birthDate": "2004-01-31", "gender": "female", "phone": "+91 00000 00018", "memberId": "CF100032", "area": "Aundh"},
+    {"id": "harpreet-singh", "given": ["Harpreet"], "family": "Singh", "birthDate": "1986-06-12", "gender": "male", "phone": "+91 00000 00019", "memberId": "CF100033", "area": "Baner"}
+  ]
+}

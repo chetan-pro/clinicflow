@@ -19,7 +19,8 @@ It is built the way a production agent team would build it: tool calling inside 
   - [x] Postgres, Redis and a FHIR R4 server start with one command
   - [x] Intake schemas for referrals and test orders, with a missing-field check
   - [x] Catalog of 12 tests
-  - [ ] Synthetic patients, slots and referral notes
+  - [x] Synthetic clinic: 20 patients, 9 doctors and their free slots
+  - [ ] Synthetic referral notes and test orders
   - [ ] All 14 tools (2 built: `lookup_test`, `get_prep_instructions`)
 - [ ] Week 2: agent state machines, approval pause and resume, audit log, approval screen
 - [ ] Week 3: 120-case eval suite and the CI release gate
@@ -130,6 +131,7 @@ git clone https://github.com/chetan-pro/clinicflow.git
 cd clinicflow
 npm install
 npm run infra:up      # start Postgres, Redis and the FHIR server, and wait until they are ready
+npm run seed          # load the synthetic clinic into the FHIR server
 npm test
 ```
 
@@ -147,6 +149,7 @@ Postgres and Redis use these ports so they don't clash with copies you may alrea
 | --- | --- |
 | `npm run infra:up` | Start the local services |
 | `npm run infra:down` | Stop them and keep the data |
+| `npm run seed` | Load the synthetic patients, doctors and slots; safe to run again |
 | `npm run typecheck` | Check the TypeScript types |
 | `npm test` | Run the unit tests |
 
@@ -164,10 +167,12 @@ clinicflow/
     tools/              intake schemas, missing-field check and the tools built so far
   data/
     catalog/            the 12 tests that can be ordered
+    fhir/               the synthetic clinic: patients, doctors, places
   infra/
     docker-compose.yml  Postgres, Redis and the FHIR server
     postgres/           creates the FHIR server's database
     wait-for-fhir.ts    waits until the FHIR server is ready
+    seed-fhir.ts        loads the synthetic clinic
   docs/                 BRD, PRD, product spec, technical design
   docker-compose.yml    lets docker compose run from the root
 ```
