@@ -13,9 +13,13 @@ It is built the way a production agent team would build it: tool calling inside 
 
 ## Status
 
-🚧 **In development.** This README describes the planned design. Numbers in [Results](#results) will be filled in from real eval runs, never estimated.
+🚧 **In development.** The agent does not run yet. The sections below describe the planned design; this list shows what is built. Numbers in [Results](#results) will be filled in from real eval runs, never estimated.
 
 - [ ] Week 1: Docker setup, synthetic data, all 14 tools
+  - [x] Postgres, Redis and a FHIR R4 server start with one command
+  - [x] Intake schemas for referrals and test orders, with a missing-field check
+  - [ ] Test catalog, synthetic patients, slots and referral notes
+  - [ ] All 14 tools
 - [ ] Week 2: agent state machines, approval pause and resume, audit log, approval screen
 - [ ] Week 3: 120-case eval suite and the CI release gate
 - [ ] Week 4: tracing, dashboard, online evals, 500-run replay, write-up
@@ -118,30 +122,56 @@ The case format and scoring rules are in [docs/technical-design.md](docs/technic
 
 ## Getting started
 
-> Available once Week 1 lands.
+You need [Node.js](https://nodejs.org) 24 or newer and [Docker](https://www.docker.com) with Compose.
 
 ```bash
 git clone https://github.com/chetan-pro/clinicflow.git
 cd clinicflow
-cp .env.example .env        # add your own OpenAI and Anthropic keys
-docker compose up
+npm install
+npm run infra:up      # start Postgres, Redis and the FHIR server, and wait until they are ready
+npm test
 ```
 
-Then open the approval console at `http://localhost:3000` and the Langfuse dashboard at `http://localhost:3001`.
+The first start downloads the Docker images, so it takes longer than later ones.
 
-Run the evals:
+| Service | Address |
+| --- | --- |
+| FHIR server | `http://localhost:8080/fhir` |
+| Postgres | `localhost:5433` |
+| Redis | `localhost:6380` |
 
-```bash
-npm run evals               # full suite
-npm run evals -- --smoke    # quick 20-case check
-```
+Postgres and Redis use these ports so they don't clash with copies you may already run on the usual ones. All three accept connections from your own computer only.
+
+| Command | What it does |
+| --- | --- |
+| `npm run infra:up` | Start the local services |
+| `npm run infra:down` | Stop them and keep the data |
+| `npm run typecheck` | Check the TypeScript types |
+| `npm test` | Run the unit tests |
+
+**Planned:** `docker compose up` will start the whole system, with the approval console at `http://localhost:3000` and the Langfuse dashboard at `http://localhost:3001`. `npm run evals` will run the eval suite.
 
 ---
 
 ## Repository layout
 
+**Built so far**
+
 ```
 clinicflow/
+  packages/
+    tools/              intake schemas and the missing-field check
+  infra/
+    docker-compose.yml  Postgres, Redis and the FHIR server
+    postgres/           creates the FHIR server's database
+    wait-for-fhir.ts    waits until the FHIR server is ready
+  docs/                 BRD, PRD, product spec, technical design
+  docker-compose.yml    lets docker compose run from the root
+```
+
+**Planned**
+
+```
   apps/
     api/            Fastify API: referrals, runs, approvals
     worker/         BullMQ worker that runs the agent
@@ -156,9 +186,6 @@ clinicflow/
     referrals/      synthetic referral notes and test orders
     catalog/        test catalog
     eval-cases/     120 eval cases (JSON)
-  docs/             BRD, PRD, product spec, technical design
-  infra/
-    docker-compose.yml
   .github/workflows/eval-gate.yml
 ```
 
@@ -177,7 +204,7 @@ clinicflow/
 
 ## Contributing
 
-Issues and pull requests are welcome. Every pull request runs the eval suite; a change that makes quality, safety, cost or latency worse will be blocked by the release gate. Please never add real patient data to issues, tests or fixtures.
+Issues and pull requests are welcome. Please run `npm run typecheck` and `npm test` first. Once the release gate is in place, every pull request will also run the eval suite, and a change that makes quality, safety, cost or latency worse will be blocked. Please never add real patient data to issues, tests or fixtures.
 
 ## License
 
