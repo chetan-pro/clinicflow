@@ -1,0 +1,3 @@
+# Lets `docker compose up` work from the repo root. The services live in infra/.
+include:
+  - infra/docker-compose.yml

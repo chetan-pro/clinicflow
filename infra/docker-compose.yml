@@ -1,0 +1,56 @@
+name: clinicflow
+
+# Ports are bound to 127.0.0.1 so only this computer can reach them.
+# 5433 and 6380 (not the usual 5432 and 6379) avoid clashing with a Postgres or Redis already installed.
+services:
+  postgres:
+    image: postgres:17.12-alpine
+    environment:
+      POSTGRES_USER: clinicflow
+      POSTGRES_PASSWORD: clinicflow # local development only
+      POSTGRES_DB: clinicflow
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      # -h forces TCP: during first start Postgres runs a temporary server on the socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "clinicflow"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:8.2.13-alpine
+    # noeviction: Redis must never drop queued jobs to free memory.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "127.0.0.1:6380:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  fhir:
+    image: hapiproject/hapi:v8.12.0-2
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      hapi.fhir.fhir_version: R4
+      spring.datasource.url: jdbc:postgresql://postgres:5432/hapi
+      spring.datasource.username: clinicflow
+      spring.datasource.password: clinicflow
+      spring.datasource.driverClassName: org.postgresql.Driver
+      spring.jpa.properties.hibernate.dialect: ca.uhn.fhir.jpa.model.dialect.HapiFhirPostgresDialect
+    ports:
+      - "127.0.0.1:8080:8080"
+    # No healthcheck: this image has no shell or curl. infra/wait-for-fhir.ts checks it from outside.
+
+volumes:
+  postgres-data:
+  redis-data:

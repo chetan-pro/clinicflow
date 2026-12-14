@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+.DS_Store
+
+# Private study notes and local assistant settings
+learning/
+CLAUDE.local.md
