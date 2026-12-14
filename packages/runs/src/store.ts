@@ -15,6 +15,9 @@ export class RunChangedError extends Error {}
 // "running" is a safety net: it finds runs whose job got lost, for example because Redis was down.
 const CHECK_AFTER: Partial<Record<Status, number>> = { running: 5, awaiting_report: 5, awaiting_prior_auth: 60 };
 
+/** The sender used the ID of an earlier note for a different one. */
+export class IdTakenError extends Error {}
+
 /** Creates the tables if they are not there yet. */
 export async function createTables(db: Db): Promise<void> {
   await db.transaction(async (tx) => {
@@ -31,6 +34,7 @@ export async function createTables(db: Db): Promise<void> {
         updated_at    timestamptz NOT NULL DEFAULT now()
       )`);
     await tx.query("CREATE INDEX IF NOT EXISTS runs_to_check ON runs (next_check_at) WHERE next_check_at IS NOT NULL");
+    await tx.query("CREATE INDEX IF NOT EXISTS runs_by_status ON runs (status, updated_at)");
     await tx.query(`
       CREATE TABLE IF NOT EXISTS approvals (
         run_id      uuid NOT NULL REFERENCES runs,
@@ -65,15 +69,24 @@ export async function createTables(db: Db): Promise<void> {
   });
 }
 
-/** Saves a new note as a run. It starts once its reference is put on the queue. */
-export async function createRun(db: Db, text: string): Promise<RunRef> {
-  const run = startRun(randomUUID(), text);
+/**
+ * Saves a new note as a run. It starts once its reference is put on the queue. The sender chooses the ID, so sending
+ * the same note again, for example after a timeout, gives the same run and not a second visit.
+ */
+export async function createRun(db: Db, text: string, id: string = randomUUID()): Promise<RunRef> {
+  const run = startRun(id, text);
   return db.transaction(async (tx) => {
-    await tx.query(
+    const { rows } = await tx.query(
       `INSERT INTO runs (id, status, state, next_check_at)
-       VALUES ($1, $2, $3, now() + make_interval(mins => ($4::jsonb ->> $2)::int))`,
+       VALUES ($1, $2, $3, now() + make_interval(mins => ($4::jsonb ->> $2)::int))
+       ON CONFLICT (id) DO NOTHING RETURNING id`,
       [run.id, run.status, JSON.stringify(run), JSON.stringify(CHECK_AFTER)],
     );
+    if (rows.length === 0) {
+      const known = (await loadRun(tx, id))!;
+      if (known.run.text !== text) throw new IdTakenError("This ID already belongs to another note");
+      return { id, version: known.version };
+    }
     await addEvents(tx, run.id, [{ at: new Date().toISOString(), kind: "received", name: "note", result: "ok" }]);
     return { id: run.id, version: 1 };
   });
@@ -82,6 +95,23 @@ export async function createRun(db: Db, text: string): Promise<RunRef> {
 export async function loadRun(db: Queries, id: string): Promise<StoredRun | null> {
   const { rows } = await db.query("SELECT state AS run, version FROM runs WHERE id = $1", [id]);
   return (rows[0] as StoredRun | undefined) ?? null;
+}
+
+export type ListedRun = { run: Run; since: Date };
+
+/** The runs in these statuses. Urgent ones come first, then those that have waited longest, or the newest ones. */
+export async function listRuns(
+  db: Queries,
+  statuses: Status[],
+  { limit, newestFirst = false }: { limit: number; newestFirst?: boolean },
+): Promise<ListedRun[]> {
+  const { rows } = await db.query(
+    `SELECT state AS run, updated_at AS since FROM runs WHERE status = ANY($1)
+     ORDER BY ${newestFirst ? "updated_at DESC" : "(state -> 'record' ->> 'urgency' = 'urgent') DESC NULLS LAST, updated_at"}
+     LIMIT $2`,
+    [statuses, limit],
+  );
+  return rows as ListedRun[];
 }
 
 /** Saves the run together with what happened since `before`, so the audit log can never disagree with the run. */
@@ -104,34 +134,44 @@ async function save(tx: Queries, before: StoredRun, run: Run, calls: Call[]): Pr
   const news = run.history.slice(before.run.history.length);
   await addEvents(tx, run.id, [
     ...calls,
-    ...news.map(({ at, kind, event, result }) => ({ at, kind, name: event, result })),
+    ...news.map(({ event, ...rest }) => ({ ...rest, name: event })),
   ]);
   return { run, version: saved.version };
 }
 
+export type Changed = ToolResult<RunRef & { status: Status }>;
+
 /** Applies a coordinator's decision. The run continues once its reference is put on the queue. */
-export async function decideRun(
+export function decideRun(db: Db, id: string, answer: Parameters<typeof decide>[1]): Promise<Changed> {
+  return changeRun(db, id, (run) => decide(run, answer), async (tx, { proposal }) => {
+    await tx.query(
+      `INSERT INTO approvals (run_id, proposal_id, proposal, decision, decided_by, decided_at)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [id, answer.proposalId, JSON.stringify(proposal), JSON.stringify(answer.decision), answer.by, answer.at],
+    );
+  });
+}
+
+/** Saves what a person did with a run. If two people act at once, only the first one counts. */
+export async function changeRun(
   db: Db,
   id: string,
-  answer: Parameters<typeof decide>[1],
-): Promise<ToolResult<RunRef & { status: Status }>> {
+  change: (run: Run) => ToolResult<Run>,
+  alsoSave?: (tx: Queries, before: Run) => Promise<void>,
+): Promise<Changed> {
   try {
     return await db.transaction(async (tx) => {
       const stored = await loadRun(tx, id);
       if (!stored) return refuse("RUN_NOT_FOUND", "There is no such run");
-      const decided = decide(stored.run, answer);
-      if (!decided.ok) return decided;
-      const { version } = await save(tx, stored, decided.data, []);
-      await tx.query(
-        `INSERT INTO approvals (run_id, proposal_id, proposal, decision, decided_by, decided_at)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
-        [id, answer.proposalId, JSON.stringify(stored.run.proposal), JSON.stringify(answer.decision), answer.by, answer.at],
-      );
-      return { ok: true, data: { id, version, status: decided.data.status } };
+      const changed = change(stored.run);
+      if (!changed.ok) return changed;
+      const { version } = await save(tx, stored, changed.data, []);
+      await alsoSave?.(tx, stored.run);
+      return { ok: true, data: { id, version, status: changed.data.status } };
     });
   } catch (error) {
     if (!(error instanceof RunChangedError)) throw error;
-    return refuse("PROPOSAL_CHANGED", "Somebody else decided this a moment ago");
+    return refuse("RUN_CHANGED", "Somebody else changed this run a moment ago");
   }
 }
 

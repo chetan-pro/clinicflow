@@ -1,25 +1,20 @@
 import { modelConfig } from "@clinicflow/agent/config";
 import { createModel } from "@clinicflow/agent/model";
 import { connectDb } from "@clinicflow/runs/db";
+import { setting } from "@clinicflow/runs/env";
 import { connectQueue } from "@clinicflow/runs/queue";
 import { createTables } from "@clinicflow/runs/store";
 import { createFhirClient } from "@clinicflow/tools/fhir";
 import { startWorker } from "./worker.ts";
 
-const read = (name: string) => {
-  const value = process.env[name]?.trim();
-  if (!value) throw new Error(`${name} is not set. See .env.example`);
-  return value;
-};
-
 const models = { small: modelConfig(process.env, "small"), large: modelConfig(process.env, "large") };
-const redisUrl = read("REDIS_URL");
+const redisUrl = setting("REDIS_URL");
 const services = {
-  fhir: createFhirClient(read("FHIR_URL")),
-  payer: { baseUrl: read("PAYER_URL") },
-  messaging: { baseUrl: read("MESSAGING_URL") },
+  fhir: createFhirClient(setting("FHIR_URL")),
+  payer: { baseUrl: setting("PAYER_URL") },
+  messaging: { baseUrl: setting("MESSAGING_URL") },
 };
-const db = connectDb(read("DATABASE_URL"));
+const db = connectDb(setting("DATABASE_URL"));
 await createTables(db);
 const queue = await connectQueue(redisUrl);
 

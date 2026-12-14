@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
-import type { Run } from "@clinicflow/agent/run";
+import { closeRun, type Run } from "@clinicflow/agent/run";
 import type { Call } from "@clinicflow/agent/step";
-import { auditLog, createRun, createTables, decideRun, loadRun, RunChangedError, saveRun, takeDueRuns } from "./store.ts";
+import {
+  auditLog, changeRun, createRun, createTables, decideRun, IdTakenError, listRuns, loadRun, RunChangedError, saveRun, takeDueRuns,
+} from "./store.ts";
 
 // PGlite is Postgres running inside this process, so the real SQL is tested without Docker.
 const db = new PGlite();
@@ -86,6 +88,42 @@ test("the audit log and the approvals can only be added to", async () => {
     }
   }
   await assert.rejects(db.query("DELETE FROM runs WHERE id = $1", [run.id]), /violates foreign key/);
+});
+
+test("sending the same note twice with one ID gives one run", async () => {
+  const id = randomUUID();
+  assert.deepEqual(await createRun(db, "a note", id), { id, version: 1 });
+  const stored = (await loadRun(db, id))!;
+  await saveRun(db, stored, { ...stored.run, tokensUsed: 5 });
+  assert.deepEqual(await createRun(db, "a note", id), { id, version: 2 }); // the run goes on, it does not start again
+  assert.equal((await auditLog(db, id)).length, 1);
+  await assert.rejects(createRun(db, "another note", id), IdTakenError);
+});
+
+test("what a person wrote when closing a run is in the audit log", async () => {
+  const stored = await newRun();
+  await saveRun(db, stored, { ...stored.run, status: "handed_over" });
+  const close = (run: Run) => closeRun(run, { note: "Called the patient", by: "asha", at: new Date(at) });
+  assert.ok((await changeRun(db, stored.run.id, close)).ok);
+  const last = (await auditLog(db, stored.run.id)).at(-1)!;
+  assert.deepEqual([last.name, last.result, last.details], ["close", "by asha", { note: "Called the patient" }]);
+  assert.equal((await changeRun(db, stored.run.id, close)).ok, false);
+});
+
+test("the list puts urgent runs first, then the ones that have waited longest", async () => {
+  await db.query("UPDATE runs SET status = 'done' WHERE status = 'handed_over'");
+  const add = async (name: string, urgency: string, hoursAgo: number) => {
+    const stored = await newRun();
+    const record = { urgency } as Run["record"];
+    await saveRun(db, stored, { ...stored.run, text: name, record, status: "handed_over" });
+    await db.query("UPDATE runs SET updated_at = now() - make_interval(hours => $2) WHERE id = $1", [stored.run.id, hoursAgo]);
+  };
+  await add("new", "routine", 1);
+  await add("old", "routine", 9);
+  await add("urgent", "urgent", 0);
+  const names = (runs: { run: Run }[]) => runs.map(({ run }) => run.text);
+  assert.deepEqual(names(await listRuns(db, ["handed_over"], { limit: 10 })), ["urgent", "old", "new"]);
+  assert.deepEqual(names(await listRuns(db, ["handed_over"], { limit: 2, newestFirst: true })), ["urgent", "new"]);
 });
 
 test("only runs that are due are taken, once, and never one that waits for a person", async () => {

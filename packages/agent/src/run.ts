@@ -27,6 +27,7 @@ export type Status =
   | "awaiting_report" // for the lab
   | "handed_over"
   | "rejected"
+  | "closed" // a person finished it by hand
   | "report_not_received"
   | "done";
 
@@ -62,6 +63,7 @@ export type Proposal = { id: number } & (
 export type Run = {
   id: string;
   text: string;
+  replies: string[]; // what the doctor answered when we asked for details
   status: Status;
   step: Step; // the next step to do while the status is "running"
   record: IntakeRecord | null;
@@ -78,13 +80,14 @@ export type Run = {
   outcome: { code: string; message: string } | null; // why the run stopped
   stepsSinceDecision: number;
   tokensUsed: number;
-  history: { at: string; kind: "step" | "decision" | "answer"; event: string; result: string }[];
+  history: { at: string; kind: "step" | "decision" | "answer"; event: string; result: string; details?: object }[];
 };
 
 export function startRun(id: string, text: string): Run {
   return {
     id,
     text,
+    replies: [],
     status: "running",
     step: "extract",
     record: null,
@@ -169,6 +172,33 @@ export function decide(
     }
   }
   return refuse("NOT_ALLOWED", `"${decision.action}" does not answer this proposal`);
+}
+
+/** Adds the doctor's reply and starts again from the beginning, because the reply can change any detail. */
+export function addReply(run: Run, { text, by, at }: { text: string; by: string; at: Date }): ToolResult<Run> {
+  if (run.status !== "awaiting_info") return refuse("NOT_WAITING", "This run is not waiting for a reply");
+  if (!text.trim()) return refuse("TEXT_MISSING", "The reply is empty");
+  const event = { at: at.toISOString(), kind: "answer" as const, event: "doctor_replied", result: `added by ${by}`, details: { text } };
+  return {
+    ok: true,
+    data: {
+      ...startRun(run.id, run.text),
+      replies: [...run.replies, text],
+      proposals: run.proposals, // proposal numbers are never used twice
+      tokensUsed: run.tokensUsed,
+      history: [...run.history, event],
+    },
+  };
+}
+
+/** Takes a run off the coordinator's list, once a person has dealt with it outside the system. */
+export function closeRun(run: Run, { note, by, at }: { note: string; by: string; at: Date }): ToolResult<Run> {
+  if (!["handed_over", "awaiting_info", "report_not_received"].includes(run.status)) {
+    return refuse("NOT_WITH_A_PERSON", "This run is not waiting for a person to finish it");
+  }
+  if (!note.trim()) return refuse("REASON_MISSING", "Write what was done");
+  const event = { at: at.toISOString(), kind: "decision" as const, event: "close", result: `by ${by}`, details: { note } };
+  return { ok: true, data: { ...run, status: "closed", outcome: { code: "CLOSED", message: note }, history: [...run.history, event] } };
 }
 
 export const afterMatch = (run: Run): Step =>

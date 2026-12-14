@@ -244,9 +244,8 @@ The stack stays in TypeScript and Node.js end to end, with Docker Compose runnin
 ```
 clinicflow/
   apps/
-    api/            Fastify API: referrals, runs, approvals
+    api/            Fastify API and the approval pages
     worker/         BullMQ worker that runs the agent
-    console/        server-rendered approval pages
   packages/
     agent/          state machine, prompts, model adapter
     runs/           runs, approvals and audit log in Postgres; the queue

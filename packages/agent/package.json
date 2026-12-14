@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./choose-slots": "./src/choose-slots.ts",
+    "./clinic-time": "./src/clinic-time.ts",
     "./config": "./src/config.ts",
     "./draft": "./src/draft.ts",
     "./engine": "./src/engine.ts",

@@ -28,7 +28,7 @@ export const steps: Record<Step, StepFunction> = {
   send_report,
 
   async extract(run, services) {
-    const extracted = await services.tool("extract_referral", {}, () => extractReferral(services.models.small, run.text));
+    const extracted = await services.tool("extract_referral", {}, () => extractReferral(services.models.small, run.text, run.replies));
     if (!extracted.ok) return extracted;
     const record = extracted.data;
     // Urgent comes first: even a note with details missing must reach a person at once.
@@ -133,9 +133,13 @@ export const steps: Record<Step, StepFunction> = {
   },
 
   async request_info(run, { fhir, messaging, tool }) {
-    const { doctorFhirId, text } = approved(run, "request_info");
-    const message = withKey(run, { recipientFhirId: doctorFhirId, text });
-    const sent = await tool("request_missing_info", message, () => requestMissingInfo(fhir, messaging, message));
+    const { id: proposalId, doctorFhirId, text } = approved(run, "request_info");
+    const message = { recipientFhirId: doctorFhirId, text };
+    // The proposal is part of the key: after an unclear reply, the same question must really be sent again.
+    const { idempotencyKey } = withKey(run, { ...message, proposalId });
+    const sent = await tool("request_missing_info", { ...message, idempotencyKey }, () =>
+      requestMissingInfo(fhir, messaging, { ...message, idempotencyKey }),
+    );
     return sent.ok ? wait("awaiting_info") : sent;
   },
 

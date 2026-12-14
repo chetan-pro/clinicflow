@@ -1,0 +1,16 @@
+{
+  "name": "@clinicflow/api",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@clinicflow/agent": "*",
+    "@clinicflow/runs": "*",
+    "@clinicflow/tools": "*",
+    "fastify": "^5.12.9",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3"
+  }
+}

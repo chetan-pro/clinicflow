@@ -3,8 +3,9 @@ import { after, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import type { IntakeRecord } from "@clinicflow/tools/intake";
 import type { RunQueue } from "@clinicflow/runs/queue";
-import { auditLog, createRun, createTables, decideRun, loadRun, type RunRef } from "@clinicflow/runs/store";
-import { clinic, inbox, NOW } from "../../../packages/agent/src/clinic.fixture.ts";
+import { auditLog, changeRun, createRun, createTables, decideRun, loadRun, type RunRef } from "@clinicflow/runs/store";
+import { addReply } from "@clinicflow/agent/run";
+import { clinic, inbox, NOW, says } from "../../../packages/agent/src/clinic.fixture.ts";
 import { queueDueRuns, workOnRun } from "./worker.ts";
 
 const db = new PGlite();
@@ -88,6 +89,40 @@ test("the log names the model behind every answer, with its tokens", async () =>
   assert.deepEqual(calls.map((e) => e.name), ["small-1", "small-1"]); // it read the note and wrote the message
   assert.deepEqual(calls[0]!.details, { inputTokens: 10, outputTokens: 5, ms: 3 });
   assert.equal((await loadRun(db, id))!.run.tokensUsed, 30);
+});
+
+test("the doctor's reply restarts the run, and the same question can really be asked twice", async () => {
+  const notes: string[] = [];
+  const answers: IntakeRecord[] = [
+    { ...order, patient: { ...order.patient, birthDate: null } },
+    { ...order, patient: { ...order.patient, birthDate: null } }, // the first reply did not help
+    order,
+  ];
+  const { engine, appointments } = clinic(order);
+  const connectModel: typeof engine.connectModel = (size, onCall) => ({
+    async answer(question, ...rest) {
+      if (!question.instructions.startsWith("You copy details")) return engine.connectModel(size, onCall).answer(question, ...rest);
+      notes.push(question.input);
+      return says(answers[notes.length - 1]);
+    },
+  });
+  const work = (id: string) => workOnRun(db, { ...engine, connectModel }, id);
+  const reply = async (id: string, text: string) =>
+    assert.ok((await changeRun(db, id, (run) => addReply(run, { text, by: "asha", at: NOW }))).ok);
+
+  const { id } = await createRun(db, "the note");
+  for (const text of ["No idea", "Born 1 January 1991"]) {
+    await work(id);
+    await approve(id);
+    await work(id);
+    assert.equal(await statusOf(id), "awaiting_info");
+    await reply(id, text);
+  }
+  assert.equal(inbox.size, 2);
+  await work(id);
+  assert.equal((await loadRun(db, id))!.run.proposal?.kind, "booking");
+  assert.equal(appointments.length, 0);
+  assert.equal(notes[2], "the note\n\nThe doctor's reply:\nNo idea\n\nThe doctor's reply:\nBorn 1 January 1991");
 });
 
 test("a run whose job got lost is found again", async () => {

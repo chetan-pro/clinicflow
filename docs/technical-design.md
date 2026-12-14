@@ -8,7 +8,7 @@ A referral run moves through nine fixed states and pauses for the coordinator be
 
 ![A referral books nothing until the coordinator approves (Specialist referral run · 9 states, 5 exits)](images/referral-state-machine.png)
 
-When the coordinator picks a patient, the run continues from eligibility. Run statuses: `running`, `awaiting_approval`, `awaiting_info`, `handed_over`, `rejected`, `done`.
+When the coordinator picks a patient, the run continues from eligibility. Run statuses: `running`, `awaiting_approval`, `awaiting_info`, `handed_over`, `rejected`, `closed`, `done`.
 
 **How both workflows run** (`packages/agent/src/`: `run.ts`, `engine.ts`, `steps.ts`)
 
@@ -60,6 +60,8 @@ It shares its steps with the referral (`steps.ts`). Only these belong to a test 
 
 **How a waiting run continues:** `checkWaiting` (`waiting.ts`) looks at one run that waits for the insurer or the lab, and returns the changed run or nothing. A report counts only if its status is `final`, `amended` or `corrected` and its `basedOn` points to the run's `ServiceRequest`. If the other service is down, the next check tries again. A check without news is not saved. The worker calls it every 5 minutes for reports and every hour for prior approvals. Extra run statuses: `awaiting_prior_auth`, `awaiting_report`, `report_not_received`.
 
+**How a run continues after a question to the doctor:** there is no incoming mail, so the coordinator pastes the doctor's reply into the run. The run starts again from `extract`, with the note and every reply together, because a reply can change any detail. The same question can be asked again, and then it is really sent again.
+
 ## Storage, queue and worker
 
 Postgres is the only place that knows the state of a run. The queue only says "look at this run", so losing a job never loses a run.
@@ -88,7 +90,7 @@ Postgres is the only place that knows the state of a run. The queue only says "l
 | A job is lost, or Redis is down when a run is added | Each run in `running` has a check time, 5 minutes after its last save. Every minute the worker queues what is due |
 | Two workers have the same run | Idempotency keys keep every change single, and the version number drops the slower save |
 | The worker is told to stop | It takes no new runs and finishes the current ones |
-| Redis or a setting is missing at the start | The worker stops with a clear error |
+| Redis or a setting is missing at the start | The worker and the API stop with a clear error |
 
 ## Data schemas
 
@@ -304,18 +306,25 @@ Each eval case is one JSON file in `data/eval-cases/`, with the input, the data 
 
 ## Approval screen
 
-The coordinator works from two server-rendered pages: a queue of runs waiting for a decision, and one run's detail page with the proposal and four actions.
+The coordinator works from two server-rendered pages: a queue of runs waiting for a decision, and one run's detail page with the proposal and its actions. The code is in `apps/api`. The pages have no JavaScript.
+
+| Address | What it does |
+| --- | --- |
+| `POST /api/runs` | Takes a note: `id` (a UUID the sender makes) and `text`. Sending the same note twice with one ID gives one run |
+| `GET /api/runs/:id` | `status`, `outcome` and `booking` of one run |
+| `/`, `/new`, `/runs/:id` | The pages for the coordinator |
 
 **Queue page**
 
-- One row per waiting run: patient, workflow (referral or test order), test or specialty, urgency, waiting time.
+- One row per run: patient, workflow (referral or test order), test or specialty, what it waits for, and since when.
+- First the runs that need the coordinator, longest waiting first. Then those waiting for a doctor, those in progress, and the last 20 finished.
 - Urgent runs are pinned to the top with a red label.
 
 **Run detail page**
 
 - **Left:** the original referral or order text, exactly as received.
 - **Right:** the extracted record, with missing fields marked; the proposal (slot or test, preparation text, prior approval status); the draft message, which the coordinator can edit.
-- **Below:** a short summary of what the agent did, with a link to the full trace in Langfuse.
+- **Below:** a short summary of what the agent did. A link to the full trace in Langfuse comes with tracing.
 
 **Actions**
 
@@ -327,6 +336,15 @@ The coordinator works from two server-rendered pages: a queue of runs waiting fo
 | Pick the patient | The run continues with that patient, or with a new one |
 | Reject | The run closes with the reason given |
 | Take over | The run is marked as handled by a person; the agent does nothing more |
+| Add the reply | For a run that waits for the doctor: the agent reads the note again, together with the reply |
+| Close | For a run that needs a person, or whose doctor never replied: the coordinator writes what was done, and it leaves the list |
+
+**Safety of the screen**
+
+- There is no login (out of scope), so the API only accepts connections from this computer. The coordinator's name comes from `COORDINATOR_NAME`. It is recorded with every decision but not proven.
+- Another website must not be able to send an approval from the coordinator's browser, so requests with a foreign `Origin` or `Host` are refused.
+- Everything from a note is escaped, and the pages forbid all scripts (`Content-Security-Policy`).
+- A decision names the proposal it answers. If the run has changed since the page was opened, nothing happens and the page says so.
 
 Every decision writes a row to `approvals` and `audit_events`. The proposal and the edit are stored side by side, so edits can become new eval cases later.
 

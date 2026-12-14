@@ -13,7 +13,7 @@ It is built the way a production agent team would build it: tool calling inside 
 
 ## Status
 
-🚧 **In development.** Both workflows run in tests and against the local services, with a worker that survives crashes, but not yet with a real model, and there is no API or screen. The sections below describe the planned design; this list shows what is built. Numbers in [Results](#results) will be filled in from real eval runs, never estimated.
+🚧 **In development.** Both workflows run in tests and against the local services, with a worker that survives crashes, and an approval screen, but not yet with a real model. The sections below describe the planned design; this list shows what is built. Numbers in [Results](#results) will be filled in from real eval runs, never estimated.
 
 - [ ] Week 1: Docker setup, synthetic data, all 14 tools
   - [x] Postgres, Redis and a FHIR R4 server start with one command
@@ -28,7 +28,7 @@ It is built the way a production agent team would build it: tool calling inside 
   - [x] Test order: prior approval, preparation text, the wait for the report and the message to the doctor
   - [x] Slot choice by the model with tool calling, when the note has a wish about days or times (still to be run against a real model)
   - [x] Runs, approvals and an append-only audit log in Postgres; queue and worker
-  - [ ] API and approval screen
+  - [x] API and approval screen
 - [ ] Week 3: 120-case eval suite and the CI release gate
 - [ ] Week 4: tracing, dashboard, online evals, 500-run replay, write-up
 
@@ -150,7 +150,14 @@ The first start downloads the Docker images, so it takes longer than later ones.
 | Redis | `localhost:6380` |
 | Mock insurer and messages | `http://localhost:4000` |
 
-To use a real model, copy `.env.example` to `.env` and add your own key for OpenAI or Anthropic.
+To use a real model, copy `.env.example` to `.env` and add your own key for OpenAI or Anthropic. Then start `npm run api` and `npm run worker` in two terminals, open `http://localhost:3000` and add a note.
+
+Another program can send notes too:
+
+```bash
+curl http://localhost:3000/api/runs -H 'content-type: application/json' \
+  -d "{\"id\": \"$(uuidgen)\", \"text\": \"Please see Asha Bhosle, born 1 January 1991, for an itchy rash. Dermatology. Dr. Sameer Mehta, City Clinic\"}"
+```
 
 Postgres and Redis use these ports so they don't clash with copies you may already run on the usual ones. All of them accept connections from your own computer only.
 
@@ -161,11 +168,12 @@ Postgres and Redis use these ports so they don't clash with copies you may alrea
 | `npm run seed` | Load the synthetic patients, doctors and slots; safe to run again |
 | `npm run typecheck` | Check the TypeScript types |
 | `npm test` | Run the unit tests; no API key needed |
-| `npm run worker` | Start the worker; needs `.env`. Until the API exists, nothing sends it notes |
+| `npm run api` | Start the API and the approval screen at `http://localhost:3000`; needs `.env` |
+| `npm run worker` | Start the worker that runs the agent; needs `.env` and costs money for every note |
 | `npm run try:extraction` | Read all 26 notes with a real model and compare with the correct answers; needs `.env` and costs money |
 | `npm run try:slots` | Let a real model choose slots for 6 wishes and check every one; needs `.env` and costs money |
 
-**Planned:** `docker compose up` will start the whole system, with the approval console at `http://localhost:3000` and the Langfuse dashboard at `http://localhost:3001`. `npm run evals` will run the eval suite.
+**Planned:** `docker compose up` will start the whole system, with the Langfuse dashboard at `http://localhost:3001`. `npm run evals` will run the eval suite.
 
 ---
 
@@ -176,6 +184,7 @@ Postgres and Redis use these ports so they don't clash with copies you may alrea
 ```
 clinicflow/
   apps/
+    api/                takes notes, and shows the approval screen
     mock-services/      stand-ins for the insurer and the messaging provider
     worker/             takes runs from the queue and moves them forward
   packages/
@@ -198,9 +207,6 @@ clinicflow/
 **Planned**
 
 ```
-  apps/
-    api/            Fastify API: referrals, runs, approvals
-    console/        server-rendered approval pages
   packages/
     evals/          eval runner, scorers, baseline
     telemetry/      OpenTelemetry setup and PII masking

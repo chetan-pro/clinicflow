@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./db": "./src/db.ts",
+    "./env": "./src/env.ts",
     "./queue": "./src/queue.ts",
     "./store": "./src/store.ts"
   },
