@@ -53,6 +53,7 @@ export const PatientRef = ExtractedPatient.extend({
   familyName: Text,
   birthDate: BirthDate,
 });
+export type PatientRef = z.infer<typeof PatientRef>;
 
 const Doctor = z.object({ name: Text, clinic: Text });
 

@@ -66,7 +66,7 @@ type ToolResult<T> =
 | `search_patient` | `givenName`, `familyName`, `birthDate`, `phone?` | Candidates: `fhirId`, name, birth date, `matchScore` | `FHIR_UNAVAILABLE` |
 | `create_patient` | `PatientRef`, `idempotencyKey` | `fhirId` | `DUPLICATE`, `FHIR_UNAVAILABLE` |
 | `check_eligibility` | `memberId`, `serviceType` | `eligible`, `reason?` | `MEMBER_NOT_FOUND`, `PAYER_UNAVAILABLE` |
-| `find_slots` | `specialty`, `urgency`, `location?`, `from`, `to` | Slots: `slotId`, start, practitioner, location | `NO_SLOTS` |
+| `find_slots` | `specialty`, `location?`, `from`, `to` | The 5 earliest free slots: `slotId`, start, practitioner, location | `NO_SLOTS`, `FHIR_UNAVAILABLE` |
 | `book_appointment` | `slotId`, `patientFhirId`, `reason`, `serviceRequestId?`, `idempotencyKey` | `appointmentId` | `SLOT_TAKEN`, `FHIR_UNAVAILABLE` |
 | `draft_message` | Patient, booking, `prepText?` | `text` | `SCHEMA_INVALID` |
 | `send_message` | `recipientFhirId`, `text`, `idempotencyKey` | `messageId` | `RECIPIENT_NOT_ON_RECORD` |
@@ -81,7 +81,23 @@ type ToolResult<T> =
 
 - For a test order, `book_appointment` first creates the FHIR `ServiceRequest` and links the appointment to it. The request keeps `testNameAsWritten`, so details such as "left knee" are not lost.
 - Errors marked retryable (`FHIR_UNAVAILABLE`, `PAYER_UNAVAILABLE`, `SLOT_TAKEN`) are retried; all others go straight to the failure path.
+- Any tool that reads FHIR can also return `FHIR_REJECTED` when the server refuses the request. It is not retryable, because the same request would be refused again.
+- Error messages never contain patient details, because they end up in logs.
+- `find_slots` takes dates, not urgency. The step that calls it turns urgency into a date range.
 - `send_message` and `send_result_to_orderer` only accept a recipient already on record in FHIR, never an address from the note.
+
+**How `search_patient` scores a match**
+
+It searches twice, once by birth date and once by name, so one wrong detail does not hide the patient. Each person found gets a score:
+
+| Detail | Points |
+| --- | --- |
+| Birth date is the same | 0.4 |
+| Family name | 0.3 if the same, 0.24 if one letter differs |
+| First given name | 0.3 if the same, 0.24 if one letter differs |
+| Both have a phone and they differ | minus 0.1 |
+
+People below 0.6 are left out, so two of the three main details must agree. The tool only reports scores. Choosing the patient, or asking the coordinator, belongs to the "Match patient" step. The numbers are starting values, to be tuned with the eval cases.
 
 ## Mock service APIs
 

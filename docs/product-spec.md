@@ -90,7 +90,7 @@ The agent works through fourteen tools: nine for specialist referrals and five m
 | `search_patient` | Finds matching patients in FHIR by name, date of birth and phone | No | No |
 | `create_patient` | Creates a new FHIR Patient record | Yes | Yes |
 | `check_eligibility` | Asks the mock payer if the plan covers the specialty | No | No |
-| `find_slots` | Searches open FHIR Slots by specialty, urgency and location | No | No |
+| `find_slots` | Searches open FHIR Slots by specialty, dates and location | No | No |
 | `book_appointment` | Creates a FHIR Appointment for the chosen slot | Yes | Yes |
 | `draft_message` | Writes the confirmation message to the patient | No | No |
 | `send_message` | Sends the message through the mock messaging service | Yes | Yes |

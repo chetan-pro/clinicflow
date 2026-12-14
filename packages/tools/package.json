@@ -5,7 +5,10 @@
   "type": "module",
   "exports": {
     "./catalog": "./src/catalog.ts",
-    "./intake": "./src/intake.ts"
+    "./fhir": "./src/fhir.ts",
+    "./intake": "./src/intake.ts",
+    "./patients": "./src/patients.ts",
+    "./slots": "./src/slots.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"
