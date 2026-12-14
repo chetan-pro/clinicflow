@@ -20,58 +20,33 @@ A test-order run pauses twice, once for the coordinator's approval and once for 
 
 ## Data schemas
 
-One extractor turns any incoming text into an `IntakeRecord`, which is either a specialist referral or a test order. Every tool and every eval case uses these same schemas.
+One extractor turns any incoming text into an `IntakeRecord`, which is either a specialist referral or a test order. Every tool and every eval case uses these same schemas. The code is in `packages/tools/src/intake.ts`.
 
-```ts
-import { z } from "zod";
+Each record has two versions, so a missing detail can be stored without ever being booked:
 
-export const Urgency = z.enum(["routine", "soon", "urgent"]);
-export const Specialty = z.enum(["cardiology", "dermatology", "orthopedics"]);
+| Schema | Holds | Used by |
+| --- | --- | --- |
+| `IntakeRecord` | What the note says. The model writes `null` for anything the note leaves out | Extraction, approval screen, evals |
+| `CompleteIntakeRecord` | The same record with every required detail present | Every step after extraction |
 
-export const PatientRef = z.object({
-  givenName: z.string().min(1),
-  familyName: z.string().min(1),
-  birthDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  phone: z.string().optional(),
-  insuranceMemberId: z.string().optional(),
-});
-
-const Doctor = z.object({
-  name: z.string(),
-  clinic: z.string(),
-  fhirPractitionerId: z.string().optional(),
-});
-
-export const ReferralRecord = z.object({
-  kind: z.literal("specialist_referral"),
-  patient: PatientRef,
-  referringDoctor: Doctor,
-  specialty: Specialty,
-  reason: z.string().max(500),
-  urgency: Urgency,
-  preferredLocation: z.string().optional(),
-  missingFields: z.array(z.string()), // filled by the extractor, never guessed
-});
-
-export const TestOrder = z.object({
-  kind: z.literal("test_order"),
-  patient: PatientRef,
-  orderingDoctor: Doctor,
-  testCode: z.string().nullable(), // catalog code; null if not recognised
-  testNameAsWritten: z.string(),
-  urgency: Urgency,
-  homeCollectionRequested: z.boolean(),
-  missingFields: z.array(z.string()),
-});
-
-export const IntakeRecord = z.discriminatedUnion("kind", [ReferralRecord, TestOrder]);
-```
+| Field | Referral | Test order | Required to continue |
+| --- | --- | --- | --- |
+| `patient.givenName`, `patient.familyName`, `patient.birthDate` | Yes | Yes | Yes |
+| `patient.phone`, `patient.insuranceMemberId` | Yes | Yes | No |
+| `referringDoctor` or `orderingDoctor`: `name`, `clinic` | Yes | Yes | Yes |
+| `specialty`, `reason` (up to 500 characters) | Yes | | Yes |
+| `testNameAsWritten` | | Yes | Yes |
+| `urgency`: `routine`, `soon` or `urgent` | Yes | Yes | Always filled |
+| `homeCollectionRequested` | | Yes | Always filled |
+| `preferredLocation` | Yes | | No |
 
 **Rules**
 
-- The extractor fills `missingFields` instead of guessing. A non-empty list sends the run to the "ask the referrer" path.
-- An output that fails the schema is retried once with the validation errors in the prompt, then handed to a human.
-- `urgency: "urgent"` always hands the run to a human.
+- Missing fields are worked out by code, not by the model: `checkComplete` lists every required field that is `null`, for example `patient.birthDate`. A non-empty list sends the run to the "ask the referrer" path.
+- The model only reports what the note says. It never fills in IDs or catalog codes: the test code comes from `lookup_test`, and the doctor's FHIR ID comes from a lookup in FHIR.
+- `birthDate` must be a real calendar date written as `YYYY-MM-DD`.
+- An output that fails the `IntakeRecord` schema is retried once with the validation errors in the prompt, then handed to a human.
+- `urgency: "urgent"` always hands the run to a human, even when details are missing.
 
 ## Tool contracts
 

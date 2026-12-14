@@ -13,7 +13,8 @@
   "scripts": {
     "infra:up": "docker compose up -d --wait && node infra/wait-for-fhir.ts",
     "infra:down": "docker compose down",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"packages/**/*.test.ts\""
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
