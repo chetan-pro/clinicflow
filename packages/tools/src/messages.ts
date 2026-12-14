@@ -14,16 +14,21 @@ type Sent = ToolResult<{ messageId: string }>;
 
 /** Sends an approved message to a patient, on the phone number in their FHIR record. */
 export function sendMessage(fhir: FhirReader, messaging: Service, message: Outgoing): Promise<Sent> {
-  return send(fhir, messaging, message, "patient");
+  return sendTo("patient", fhir, messaging, message);
 }
 
 /** Sends an approved request for missing details to a doctor, on the email in their FHIR record. */
 export function requestMissingInfo(fhir: FhirReader, messaging: Service, message: Outgoing): Promise<Sent> {
-  return send(fhir, messaging, message, "doctor");
+  return sendTo("doctor", fhir, messaging, message);
 }
 
-// The caller gives a FHIR ID, never a phone number or email. So an address written in a note can never be used.
-async function send(fhir: FhirReader, messaging: Service, message: Outgoing, who: "patient" | "doctor"): Promise<Sent> {
+/** The caller gives a FHIR ID, never a phone number or email. So an address written in a note can never be used. */
+export async function sendTo(
+  who: "patient" | "doctor",
+  fhir: FhirReader,
+  messaging: Service,
+  message: Outgoing,
+): Promise<Sent> {
   const [type, system] = who === "patient" ? ["Patient", "phone"] : ["Practitioner", "email"];
   const search = await fhir.search(type, [["_id", escapeSearchValue(message.recipientFhirId)]]);
   if (!search.ok) return search;

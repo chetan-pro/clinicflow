@@ -20,9 +20,9 @@ It is built the way a production agent team would build it: tool calling inside 
   - [x] Intake schemas for referrals and test orders, with a missing-field check
   - [x] Catalog of 12 tests
   - [x] Synthetic clinic: 20 patients, 9 doctors and their free slots
-  - [ ] Synthetic referral notes and test orders
+  - [x] 24 synthetic notes with their correct answers (more will come with the eval cases)
   - [x] Mock insurer and mock messaging service
-  - [ ] All 14 tools (11 built; left: `extract_referral`, `draft_message`, `send_result_to_orderer`)
+  - [ ] All 14 tools (12 built; left: `extract_referral` and `draft_message`, the two that use a model)
 - [ ] Week 2: agent state machines, approval pause and resume, audit log, approval screen
 - [ ] Week 3: 120-case eval suite and the CI release gate
 - [ ] Week 4: tracing, dashboard, online evals, 500-run replay, write-up
@@ -172,6 +172,7 @@ clinicflow/
   data/
     catalog/            the 12 tests that can be ordered
     fhir/               the synthetic clinic: patients, doctors, places
+    referrals/          synthetic notes with their correct answers
   infra/
     docker-compose.yml  Postgres, Redis, the FHIR server and the mock services
     postgres/           creates the FHIR server's database
@@ -190,12 +191,11 @@ clinicflow/
     console/        server-rendered approval pages
   packages/
     agent/          state machines, prompts, model adapter
-    tools/          the remaining 3 tools
+    tools/          the remaining 2 tools
     evals/          eval runner, scorers, baseline
     telemetry/      OpenTelemetry setup and PII masking
   data/
     synthea/        generated patients
-    referrals/      synthetic referral notes and test orders
     eval-cases/     120 eval cases (JSON)
   .github/workflows/eval-gate.yml
 ```

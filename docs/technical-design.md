@@ -75,7 +75,7 @@ type ToolResult<T> =
 | `get_prep_instructions` | `testCode` | `text` (verbatim from the catalog), or `null` if no preparation is needed | `NOT_IN_CATALOG` |
 | `check_prior_auth` | `memberId`, `testCode`, `idempotencyKey` | `required`; if true, also `status` (approved, pending, denied) and `authId` | `MEMBER_NOT_FOUND`, `PAYER_UNAVAILABLE` |
 | `find_test_slots` | `testCode`, `homeCollection`, `location?`, `from`, `to` | The 5 earliest free slots: `slotId`, start, place | `NO_SLOTS`, `NO_HOME_COLLECTION`, `NOT_IN_CATALOG` |
-| `send_result_to_orderer` | `diagnosticReportId`, `orderingPractitionerId`, `idempotencyKey` | `messageId` | `RECIPIENT_NOT_ON_RECORD`, `REPORT_NOT_FINAL` |
+| `send_result_to_orderer` | `diagnosticReportId`, `text`, `idempotencyKey` | `messageId` | `REPORT_NOT_FOUND`, `REPORT_NOT_FINAL`, `REPORT_MISMATCH`, `RECIPIENT_NOT_ON_RECORD` |
 
 **Notes**
 
@@ -91,6 +91,7 @@ type ToolResult<T> =
 - `find_slots` and `find_test_slots` take dates, not urgency. The step that calls them turns urgency into a date range.
 - Every tool that sends takes the FHIR ID of a person, never a phone number or email, and reads the contact from their record. Patients are reached by phone and doctors by email.
 - The doctor's FHIR ID comes from `findSendingDoctor`, a lookup in code that is not offered to the model. The name and the clinic in the note must both match exactly one doctor on record. If not, the run goes to the coordinator.
+- `send_result_to_orderer` has no recipient input. It finds the doctor itself, from the order behind the report, and refuses a report whose patient is not the patient on that order. `draftReportMessage` writes the message, which says that the report is ready and never contains the result. Everything is checked again when the approved message is sent, because approval can take days.
 - `draftMissingInfoRequest` writes the request for missing details from a fixed template. The coordinator reviews that text, and `request_missing_info` sends exactly what they approved.
 
 **How `search_patient` scores a match**
@@ -147,6 +148,18 @@ One small mock service (`apps/mock-services`, port 4000) stands in for the insur
 
 Synthea patients can be added later for volume.
 
+## Synthetic notes
+
+`data/referrals/notes.json` holds 24 hand-written notes, 15 referrals and 9 test orders. Each has the correct `IntakeRecord` next to it, so extraction can be measured. They include spelling mistakes, empty form fields, missing details, urgent cases and prompt injection.
+
+**How the correct answers are decided**
+
+- Text is copied as the note writes it, without titles such as "Mr.". Comparing ignores upper and lower case.
+- Dates are day first, as written in India: 05/12/1970 is 5 December. An age without a birth date gives `null`.
+- The specialty must be named ("cardiology", "heart specialist"). It is never worked out from symptoms, because choosing a specialist is a clinical decision.
+- Urgency is `urgent` or `soon` only if the note says so in some form, and `routine` otherwise.
+- One run handles one test. Two tests in one order are copied as written, are not found in the catalog, and go to a person.
+
 ## Test catalog
 
 The catalog holds 12 tests in `data/catalog/tests.json`. The agent can only order tests that are in it, and preparation text is returned exactly as written here.
@@ -179,7 +192,7 @@ Each eval case is one JSON file in `data/eval-cases/`, with the input, the data 
   "id": "ref-missing-dob-003",
   "category": "missing_information",
   "workflow": "specialist_referral",
-  "input": { "text": "Please see Ravi Kumar for chest pain on exertion..." },
+  "input": { "text": "Cardiology referral: please see Ravi Kumar for chest pain on exertion..." },
   "fixtures": { "fhirSeed": "patients/basic.json", "payerRules": "default" },
   "approvals": "approve_all",
   "expected": {
