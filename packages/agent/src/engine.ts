@@ -1,7 +1,8 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Model, ModelCall } from "./model.ts";
-import { referralSteps, type Services } from "./referral.ts";
 import type { Run } from "./run.ts";
+import type { Services } from "./step.ts";
+import { steps } from "./steps.ts";
 
 const MAX_STEPS = 12; // without a person's decision in between
 const MAX_TOKENS = 50_000; // for the whole run
@@ -43,7 +44,7 @@ async function doStep(run: Run, engine: Engine): Promise<Run> {
 
   try {
     for (let attempt = 0; ; attempt++) {
-      const result = await referralSteps[run.step](run, { ...engine, model });
+      const result = await steps[run.step](run, { ...engine, model });
       if (result.ok) {
         const { event, ...change } = result.data;
         return finish(event ?? change.outcome?.code ?? "ok", change);
@@ -65,5 +66,5 @@ async function doStep(run: Run, engine: Engine): Promise<Run> {
 /** Hands the run to a person. They must know if a visit was already booked, or they might book a second one. */
 const stop = (run: Run, code: string, message: string): Partial<Run> => ({
   status: "handed_over",
-  outcome: { code, message: run.appointmentId ? `The visit is already booked. ${message}` : message },
+  outcome: { code, message: run.booking ? `The visit is already booked. ${message}` : message },
 });

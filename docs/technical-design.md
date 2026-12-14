@@ -10,7 +10,7 @@ A referral run moves through nine fixed states and pauses for the coordinator be
 
 When the coordinator picks a patient, the run continues from eligibility. Run statuses in Postgres: `running`, `awaiting_approval`, `awaiting_info`, `handed_over`, `rejected`, `done`.
 
-**How it works** (`packages/agent/src/`: `run.ts`, `referral.ts`, `engine.ts`)
+**How both workflows run** (`packages/agent/src/`: `run.ts`, `engine.ts`, `steps.ts`)
 
 - A run is plain data. It is saved after every step, so another process can pick it up after a crash. At most the last step is done twice, and the idempotency keys make that harmless.
 - Steps that change data read only the approved proposal. Without one they stop with an error.
@@ -29,11 +29,25 @@ When the coordinator picks a patient, the run continues from eligibility. Run st
 
 ## State machine: test order
 
-A test-order run pauses twice, once for the coordinator's approval and once for the report, which can arrive days later.
+A test-order run asks the coordinator before it contacts the insurer, before it books, and before it sends the report. It also waits for other parties: for the insurer if prior approval is pending, and for the report, which can arrive days after the visit.
 
 ![A test order pauses twice: for approval and for the report (Test order run · 13 states, 7 exits, 1 watcher)](images/test-order-state-machine.png)
 
-**How the report wakes the run:** a report watcher job runs every 5 minutes. It looks for new final `DiagnosticReport` resources in FHIR whose `basedOn` points to a `ServiceRequest` with a run waiting in `awaiting_report`, and puts that run back on the queue. A pending prior approval is checked the same way, every hour. Extra run statuses: `awaiting_prior_auth`, `awaiting_report`, `report_not_received`.
+The picture shows two pauses. The approvals before the insurer is asked and before the report is sent came later.
+
+It shares its steps with the referral (`steps.ts`). Only these belong to a test order (`test-order.ts`):
+
+| Step | What it does |
+| --- | --- |
+| `look_up_test` | Finds the test in the catalog. An unknown test leads to a question for the doctor. Also finds the ordering doctor on record, because a report that can't be sent back must not be ordered |
+| `request_prior_auth` | After approval, asks the insurer. Approved: find slots. Pending: `awaiting_prior_auth`. Denied: `handed_over` |
+| `propose_report` | Drafts the message that the report is ready, and asks for approval |
+| `send_report` | Sends it to the ordering doctor |
+
+- MRI and CT always ask for approval first, because asking the insurer opens a request there.
+- If the order asks for a sample at home and the test can't be done there, or no home slot is free, the run offers the lab or imaging centre and tells the coordinator why.
+
+**How a waiting run continues:** `checkWaiting` (`waiting.ts`) looks at one run that waits for the insurer or the lab, and returns the changed run or nothing. A report counts only if its status is `final`, `amended` or `corrected` and its `basedOn` points to the run's `ServiceRequest`. If the other service is down, the next check tries again. A check without news is not saved. The worker will call it every 5 minutes for reports and every hour for prior approvals (not built yet). Extra run statuses: `awaiting_prior_auth`, `awaiting_report`, `report_not_received`.
 
 ## Data schemas
 
@@ -264,7 +278,7 @@ The coordinator works from two server-rendered pages: a queue of runs waiting fo
 
 | Action | What happens |
 | --- | --- |
-| Approve | The run continues and books and sends as proposed |
+| Approve | The run does exactly what was proposed: books and sends, asks the doctor, asks the insurer, or sends the report message |
 | Edit and approve | The coordinator changes the message, and exactly that text is sent |
 | Change the slot | The run drafts a new message for the new time and asks again, because the old message names the old time |
 | Pick the patient | The run continues with that patient, or with a new one |
@@ -308,6 +322,6 @@ Each step uses the cheapest model that does it well, model names live in config 
 | Tokens per run | 50,000 |
 | Cost per run | `RUN_COST_CAP_USD` in config |
 | Wait for coordinator approval | No limit; the run stays in `awaiting_approval` |
-| Wait for a test report | 30 days, then the run closes as `report_not_received` |
+| Wait for a test report | 30 days after the visit, then the run closes as `report_not_received` |
 
 Hitting any limit hands the run to a human with the reason recorded.

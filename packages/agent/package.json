@@ -9,8 +9,8 @@
     "./engine": "./src/engine.ts",
     "./extract": "./src/extract.ts",
     "./model": "./src/model.ts",
-    "./referral": "./src/referral.ts",
-    "./run": "./src/run.ts"
+    "./run": "./src/run.ts",
+    "./waiting": "./src/waiting.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

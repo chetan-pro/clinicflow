@@ -2,38 +2,61 @@ import { createHash } from "node:crypto";
 import type { IntakeRecord } from "@clinicflow/tools/intake";
 import type { PatientCandidate } from "@clinicflow/tools/patients";
 import type { ToolResult } from "@clinicflow/tools/result";
-import type { FreeSlot } from "@clinicflow/tools/slots";
 
 export type Step =
   | "extract"
   | "match_patient"
+  | "look_up_test"
   | "check_eligibility"
   | "find_slots"
   | "propose"
+  | "propose_report"
   // Steps below change data or contact somebody. They only use run.approved.
   | "request_info"
+  | "request_prior_auth"
   | "create_patient"
   | "book"
-  | "send_message";
+  | "send_message"
+  | "send_report";
 
-export type Status = "running" | "awaiting_approval" | "awaiting_info" | "handed_over" | "rejected" | "done";
+export type Status =
+  | "running"
+  | "awaiting_approval" // for the coordinator
+  | "awaiting_info" // for the doctor who sent the note
+  | "awaiting_prior_auth" // for the insurer
+  | "awaiting_report" // for the lab
+  | "handed_over"
+  | "rejected"
+  | "report_not_received"
+  | "done";
+
+/** A free time for a doctor's appointment or for a test. */
+export type Offer = {
+  slotId: string;
+  start: string;
+  place: string;
+  practitioner: string | null; // tests have no named person
+  atHome: boolean;
+};
 
 /** What the coordinator is asked to decide. */
 export type Proposal = { id: number } & (
   | { kind: "pick_patient"; candidates: PatientCandidate[] }
   | { kind: "request_info"; doctorFhirId: string; text: string }
+  | { kind: "prior_auth"; patientName: string; memberId: string; testCode: string; testName: string }
+  | { kind: "send_report"; reportId: string; doctorFhirId: string; text: string }
   | {
       kind: "booking";
       patient: { fhirId: string | null; name: string }; // null: a new record will be created
-      slot: FreeSlot;
-      otherSlots: FreeSlot[];
+      slot: Offer;
+      otherSlots: Offer[];
       message: string;
       remarks: string[];
     }
 );
 
 /**
- * Everything known about one referral. It is plain data with no functions or connections, so it can be saved after
+ * Everything known about one referral or test order. It is plain data with no functions or connections, so it can be saved after
  * every step and picked up later by another process.
  */
 export type Run = {
@@ -43,12 +66,15 @@ export type Run = {
   step: Step; // the next step to do while the status is "running"
   record: IntakeRecord | null;
   patient: { fhirId: string | null; name: string; insuranceMemberId: string | null } | null;
-  slots: FreeSlot[]; // the first one is the one to propose
+  test: { testCode: string; name: string; needsPriorAuth: boolean; doctorFhirId: string } | null; // test orders only
+  priorAuthId: string | null;
+  slots: Offer[]; // the first one is the one to propose
   remarks: string[]; // things the coordinator should know
   proposals: number; // how many were made so far
   proposal: Proposal | null; // waiting for a decision
   approved: Proposal | null; // exactly what the coordinator approved
-  appointmentId: string | null;
+  booking: { appointmentId: string; serviceRequestId: string | null; visitStart: string } | null;
+  reportId: string | null;
   outcome: { code: string; message: string } | null; // why the run stopped
   stepsSinceDecision: number;
   tokensUsed: number;
@@ -63,12 +89,15 @@ export function startRun(id: string, text: string): Run {
     step: "extract",
     record: null,
     patient: null,
+    test: null,
+    priorAuthId: null,
     slots: [],
     remarks: [],
     proposals: 0,
     proposal: null,
     approved: null,
-    appointmentId: null,
+    booking: null,
+    reportId: null,
     outcome: null,
     stepsSinceDecision: 0,
     tokensUsed: 0,
@@ -114,9 +143,9 @@ export function decide(
       return decided({ status: "rejected", outcome: { code: "REJECTED", message: decision.reason } });
     case "pick_patient": {
       if (proposal.kind !== "pick_patient") break;
-      if (decision.fhirId === null) return decided({ patient: newPatient(run), step: "check_eligibility" });
+      if (decision.fhirId === null) return decided({ patient: newPatient(run), step: afterMatch(run) });
       const picked = proposal.candidates.find((c) => c.fhirId === decision.fhirId);
-      return picked ? decided({ patient: picked, step: "check_eligibility" }) : refuse("NOT_OFFERED", "Not a candidate");
+      return picked ? decided({ patient: picked, step: afterMatch(run) }) : refuse("NOT_OFFERED", "Not a candidate");
     }
     case "change_slot": {
       if (proposal.kind !== "booking") break;
@@ -127,8 +156,9 @@ export function decide(
     }
     case "approve": {
       if (decision.text !== undefined && !decision.text.trim()) return refuse("TEXT_MISSING", "The message is empty");
-      if (proposal.kind === "request_info") {
-        return decided({ approved: { ...proposal, text: decision.text ?? proposal.text }, step: "request_info" });
+      if (proposal.kind === "prior_auth") return decided({ approved: proposal, step: "request_prior_auth" });
+      if (proposal.kind === "request_info" || proposal.kind === "send_report") {
+        return decided({ approved: { ...proposal, text: decision.text ?? proposal.text }, step: proposal.kind });
       }
       if (proposal.kind === "booking") {
         return decided({
@@ -140,6 +170,9 @@ export function decide(
   }
   return refuse("NOT_ALLOWED", `"${decision.action}" does not answer this proposal`);
 }
+
+export const afterMatch = (run: Run): Step =>
+  run.record!.kind === "test_order" ? "look_up_test" : "check_eligibility";
 
 export function newPatient(run: Run): Run["patient"] {
   const { givenName, familyName, insuranceMemberId } = run.record!.patient;

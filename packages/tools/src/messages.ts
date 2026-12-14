@@ -2,7 +2,7 @@ import { z } from "zod";
 import { notOnRecord } from "./doctors.ts";
 import { escapeSearchValue, type FhirReader } from "./fhir.ts";
 import { httpError, requestJson, type Service } from "./http.ts";
-import type { IntakeRecord } from "./intake.ts";
+import type { IntakeRecord, TestOrder } from "./intake.ts";
 import type { ToolResult } from "./result.ts";
 
 const Contact = z.object({
@@ -65,17 +65,30 @@ const FIELD_LABELS: Record<string, string> = {
 export function draftMissingInfoRequest(record: IntakeRecord, missingFields: string[]): string {
   const [doctor, note] =
     record.kind === "specialist_referral" ? [record.referringDoctor, "referral"] : [record.orderingDoctor, "test order"];
-  const patient = [record.patient.givenName, record.patient.familyName].filter(Boolean).join(" ");
   const details = missingFields.map((field) => {
     const label = FIELD_LABELS[field];
     if (!label) throw new Error(`No wording for the missing field "${field}"`);
     return `- ${label}`;
   });
+  return letter(doctor.name, note, record.patient, ["Before we can book the visit, please send us:", ...details]);
+}
+
+/** Writes to the doctor when the test they ordered is not in the catalog. Also a fixed template. */
+export function draftUnknownTestRequest(order: z.infer<typeof TestOrder>): string {
+  return letter(order.orderingDoctor.name, "test order", order.patient, [
+    `We could not find "${order.testNameAsWritten}" among the tests we offer.`,
+    "Please check the name, or send one order for each test.",
+  ]);
+}
+
+function letter(doctor: string | null, note: string, patient: IntakeRecord["patient"], lines: string[]): string {
+  const name = [patient.givenName, patient.familyName].filter(Boolean).join(" ");
+  const [first, ...rest] = lines;
   return [
-    `Dear ${doctor.name ?? "doctor"},`,
+    `Dear ${doctor ?? "doctor"},`,
     "",
-    `Thank you for your ${note}${patient ? ` for ${patient}` : ""}. Before we can book the visit, please send us:`,
-    ...details,
+    `Thank you for your ${note}${name ? ` for ${name}` : ""}. ${first}`,
+    ...rest,
     "",
     "ClinicFlow front desk",
   ].join("\n");

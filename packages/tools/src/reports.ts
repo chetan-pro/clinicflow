@@ -26,6 +26,21 @@ const ReportSearchResult = z.array(z.discriminatedUnion("resourceType", [Report,
 // A corrected report must reach the doctor too. Anything else, such as "preliminary", may still change.
 const FINISHED = new Set(["final", "amended", "corrected"]);
 
+/** Finds the finished report for an order, or null while there is none. */
+export async function findFinishedReport(
+  fhir: FhirReader,
+  serviceRequestId: string,
+): Promise<ToolResult<{ reportId: string | null }>> {
+  const search = await fhir.search("DiagnosticReport", [
+    ["based-on", `ServiceRequest/${escapeSearchValue(serviceRequestId)}`],
+    ["status", [...FINISHED].join(",")],
+    ["_sort", "-_lastUpdated"], // if there are several, the newest
+  ]);
+  if (!search.ok) return search;
+  const newest = z.array(z.object({ id: z.string() })).parse(search.data)[0];
+  return { ok: true, data: { reportId: newest?.id ?? null } };
+}
+
 export type ReportMessage = { recipientFhirId: string; text: string };
 
 /**

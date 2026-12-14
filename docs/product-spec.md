@@ -104,7 +104,7 @@ The agent works through fourteen tools: nine for specialist referrals and five m
 | `get_prep_instructions` | Returns the preparation text for the test from the catalog | No | No |
 | `check_prior_auth` | Asks the mock payer whether a costly test needs prior approval, and requests it | Yes | Yes |
 | `find_test_slots` | Searches lab, imaging or home-collection slots | No | No |
-| `send_result_to_orderer` | Sends the finished report to the ordering doctor on record | Yes | Yes |
+| `send_result_to_orderer` | Tells the ordering doctor on record that the report is ready; never includes the result | Yes | Yes |
 
 **Agent requirements:**
 
@@ -257,7 +257,7 @@ clinicflow/
   data/
     synthea/        generated patients
     referrals/      synthetic referral notes
-    eval-cases/     80 eval cases (JSON)
+    eval-cases/     120 eval cases (JSON)
   infra/
     docker-compose.yml
   .github/workflows/eval-gate.yml

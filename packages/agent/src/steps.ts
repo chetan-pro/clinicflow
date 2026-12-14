@@ -1,0 +1,200 @@
+import { bookAppointment } from "@clinicflow/tools/booking";
+import { getPrepInstructions } from "@clinicflow/tools/catalog";
+import { checkComplete, type CompleteIntakeRecord } from "@clinicflow/tools/intake";
+import { draftMissingInfoRequest, requestMissingInfo, sendMessage } from "@clinicflow/tools/messages";
+import { createPatient, searchPatient } from "@clinicflow/tools/patients";
+import { checkEligibility } from "@clinicflow/tools/payer";
+import type { ToolResult } from "@clinicflow/tools/result";
+import { findSlots, findTestSlots } from "@clinicflow/tools/slots";
+import { draftMessage } from "./draft.ts";
+import { extractReferral } from "./extract.ts";
+import { afterMatch, idempotencyKey, newPatient, type Offer, type Run, type Step } from "./run.ts";
+import { approved, askDoctor, complete, end, handOver, next, propose, type Services, type StepFunction, wait } from "./step.ts";
+import { look_up_test, propose_report, request_prior_auth, send_report } from "./test-order.ts";
+
+// A clear match is nearly certain (0.9) and has no rival that could be the same person (0.75).
+const CLEAR_MATCH = 0.9;
+const POSSIBLE_MATCH = 0.75;
+
+const DAYS_AHEAD = { soon: 7, routine: 14 };
+
+/** Every step of both workflows. A referral and a test order share most of them. */
+export const steps: Record<Step, StepFunction> = {
+  look_up_test,
+  request_prior_auth,
+  propose_report,
+  send_report,
+
+  async extract(run, services) {
+    const extracted = await extractReferral(services.model, run.text);
+    if (!extracted.ok) return extracted;
+    const record = extracted.data;
+    // Urgent comes first: even a note with details missing must reach a person at once.
+    if (record.urgency === "urgent") return handOver("URGENT", "The note says this is urgent", { record });
+
+    const check = checkComplete(record);
+    if (check.complete) return next("match_patient", { record });
+    const missing = check.missingFields;
+    return askDoctor(run, services, record, missingText(missing), draftMissingInfoRequest(record, missing));
+  },
+
+  async match_patient(run, { fhir }) {
+    const wanted = complete(run).patient;
+    const search = await searchPatient(fhir, wanted);
+    if (!search.ok) return search;
+    const candidates = search.data;
+    if (candidates.length === 0) return next(afterMatch(run), { patient: newPatient(run) });
+
+    const possible = candidates.filter((c) => c.matchScore >= POSSIBLE_MATCH);
+    const best = candidates[0]!;
+    // Two different member IDs can mean two different people, however well the name fits.
+    const sameMember =
+      !wanted.insuranceMemberId || !best.insuranceMemberId || wanted.insuranceMemberId === best.insuranceMemberId;
+    if (possible.length === 1 && best.matchScore >= CLEAR_MATCH && sameMember) {
+      return next(afterMatch(run), { patient: best });
+    }
+    return propose(run, { kind: "pick_patient", candidates });
+  },
+
+  async check_eligibility(run, services) {
+    const record = complete(run);
+    const patient = run.patient!;
+    const memberId = record.patient.insuranceMemberId ?? patient.insuranceMemberId;
+    if (!memberId) {
+      const missing = ["patient.insuranceMemberId"];
+      return askDoctor(run, services, record, missingText(missing), draftMissingInfoRequest(record, missing));
+    }
+    const serviceType = record.kind === "test_order" ? run.test!.testCode : record.specialty;
+    const check = await checkEligibility(services.payer, { memberId, serviceType });
+    if (!check.ok) return check;
+    if (!check.data.eligible) return handOver("NOT_ELIGIBLE", check.data.reason);
+    if (!run.test?.needsPriorAuth) return next("find_slots");
+    // Asking the insurer opens a request there, so the coordinator approves it first.
+    const { testCode, name: testName } = run.test;
+    return propose(run, { kind: "prior_auth", patientName: patient.name, memberId, testCode, testName });
+  },
+
+  async find_slots(run, services) {
+    const record = complete(run);
+    const remarks = [...run.remarks];
+    let found = await findOffers(run, record, services, { asWished: true });
+    if (!found.ok && !found.error.retryable) {
+      const wish = wishIn(record);
+      if (wish) {
+        remarks.push(`The note asks for ${wish}, but: ${found.error.message}`);
+        found = await findOffers(run, record, services, { asWished: false });
+      }
+    }
+    return found.ok ? next("propose", { slots: found.data, remarks }) : found;
+  },
+
+  async propose(run, { model }) {
+    const [slot, ...otherSlots] = run.slots as [Offer, ...Offer[]];
+    const { fhirId, name } = run.patient!;
+    const record = complete(run);
+    const prep = run.test ? getPrepInstructions(run.test.testCode) : null;
+    if (prep && !prep.ok) return prep;
+    const draft = await draftMessage(
+      model,
+      {
+        patientGivenName: record.patient.givenName,
+        what: record.kind === "test_order" ? run.test!.name : `${record.specialty} appointment`,
+        start: slot.start,
+        place: slot.atHome ? "your home" : slot.place,
+        practitioner: slot.practitioner && `Dr. ${slot.practitioner}`,
+      },
+      prep?.data.text ?? null,
+    );
+    if (!draft.ok) return draft;
+    const { remarks } = run;
+    const message = draft.data.text;
+    return propose(run, { kind: "booking", patient: { fhirId, name }, slot, otherSlots, message, remarks });
+  },
+
+  async request_info(run, { fhir, messaging }) {
+    const { doctorFhirId, text } = approved(run, "request_info");
+    const message = { recipientFhirId: doctorFhirId, text };
+    const sent = await requestMissingInfo(fhir, messaging, {
+      ...message,
+      idempotencyKey: idempotencyKey(run, "request_info", message),
+    });
+    return sent.ok ? wait("awaiting_info") : sent;
+  },
+
+  async create_patient(run, { fhir }) {
+    approved(run, "booking");
+    const { patient } = complete(run);
+    const created = await createPatient(fhir, patient, idempotencyKey(run, "create_patient", patient));
+    return created.ok ? next("book", { patient: { ...run.patient!, fhirId: created.data.fhirId } }) : created;
+  },
+
+  async book(run, { fhir }) {
+    const { slot } = approved(run, "booking");
+    const record = complete(run);
+    const { slotId, start: visitStart } = slot;
+    const visit = {
+      slotId,
+      patientFhirId: run.patient!.fhirId!,
+      ...(record.kind === "test_order"
+        ? {
+            reason: run.test!.name,
+            testOrder: {
+              testCode: run.test!.testCode,
+              testNameAsWritten: record.testNameAsWritten,
+              orderingDoctorFhirId: run.test!.doctorFhirId,
+            },
+          }
+        : { reason: record.reason }),
+    };
+    const booked = await bookAppointment(fhir, { ...visit, idempotencyKey: idempotencyKey(run, "book", visit) });
+    if (booked.ok) return next("send_message", { booking: { ...booked.data, visitStart } });
+    // Somebody else got the slot while this run waited. Find another one and ask again.
+    if (booked.error.code !== "SLOT_TAKEN") return booked;
+    const remarks = ["The slot approved before is no longer free, so this is another one"];
+    return next("find_slots", { approved: null, slots: [], remarks, event: "SLOT_TAKEN" });
+  },
+
+  async send_message(run, { fhir, messaging }) {
+    const message = { recipientFhirId: run.patient!.fhirId!, text: approved(run, "booking").message };
+    const sent = await sendMessage(fhir, messaging, {
+      ...message,
+      idempotencyKey: idempotencyKey(run, "send_message", message),
+    });
+    if (!sent.ok) return sent;
+    return run.test ? wait("awaiting_report") : end("done", "BOOKED", "Booked and confirmed");
+  },
+};
+
+const missingText = (fields: string[]) => `Missing: ${fields.join(", ")}`;
+
+/** The place the note asks for, if it asks for one. */
+function wishIn(record: CompleteIntakeRecord): string | null {
+  if (record.kind === "test_order") return record.homeCollectionRequested ? "a sample taken at home" : null;
+  return record.preferredLocation;
+}
+
+async function findOffers(
+  run: Run,
+  record: CompleteIntakeRecord,
+  { fhir, now }: Services,
+  { asWished }: { asWished: boolean },
+): Promise<ToolResult<Offer[]>> {
+  if (record.urgency === "urgent") throw new Error("An urgent note must never reach this step");
+  const days = { from: clinicDate(now()), to: clinicDate(now(), DAYS_AHEAD[record.urgency]) };
+  if (record.kind === "test_order") {
+    const atHome = asWished && record.homeCollectionRequested;
+    const found = await findTestSlots(fhir, { testCode: run.test!.testCode, homeCollection: atHome, ...days });
+    return found.ok ? { ok: true, data: found.data.map((slot) => ({ ...slot, practitioner: null, atHome })) } : found;
+  }
+  const location = asWished ? record.preferredLocation : null;
+  const found = await findSlots(fhir, { specialty: record.specialty, ...days, ...(location && { location }) });
+  if (!found.ok) return found;
+  const offers = found.data.map(({ location: place, ...slot }) => ({ ...slot, place, atHome: false }));
+  return { ok: true, data: offers };
+}
+
+/** The date at the clinic, which can be a day ahead of the server's. */
+function clinicDate(now: Date, daysLater = 0): string {
+  const CLINIC_OFFSET_MINUTES = 330; // +05:30, with no summer time
+  return new Date(now.getTime() + CLINIC_OFFSET_MINUTES * 60_000 + daysLater * 86_400_000).toISOString().slice(0, 10);
+}

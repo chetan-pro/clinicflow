@@ -13,7 +13,7 @@ It is built the way a production agent team would build it: tool calling inside 
 
 ## Status
 
-🚧 **In development.** The agent does not run yet. The sections below describe the planned design; this list shows what is built. Numbers in [Results](#results) will be filled in from real eval runs, never estimated.
+🚧 **In development.** Both workflows run in tests and against the local services, but not yet with a real model, and there is no API or screen. The sections below describe the planned design; this list shows what is built. Numbers in [Results](#results) will be filled in from real eval runs, never estimated.
 
 - [ ] Week 1: Docker setup, synthetic data, all 14 tools
   - [x] Postgres, Redis and a FHIR R4 server start with one command
@@ -25,7 +25,7 @@ It is built the way a production agent team would build it: tool calling inside 
   - [ ] All 14 tools (all built; `extract_referral` and `draft_message` still have to be run against a real model)
 - [ ] Week 2: agent state machines, approval pause and resume, audit log, approval screen
   - [x] Specialist referral: from the note to a booked visit, with approval, retries and crash recovery
-  - [ ] Test order: prior approval, preparation text and the report
+  - [x] Test order: prior approval, preparation text, the wait for the report and the message to the doctor
   - [ ] Slot choice by the model with tool calling (the earliest slot is used for now)
   - [ ] Runs, approvals and audit log in Postgres; queue and worker
   - [ ] API and approval screen
@@ -39,7 +39,7 @@ It is built the way a production agent team would build it: tool calling inside 
 | Workflow | Example | Steps |
 | --- | --- | --- |
 | **Specialist referral** | GP refers a patient to a cardiologist | Extract details → match patient → check eligibility → find slots → propose → **coordinator approves** → book and send |
-| **Lab or imaging order** | GP orders a lipid profile or an MRI | Extract details → match patient → look up test → check eligibility and prior approval → find slots (or home collection) → propose → **coordinator approves** → book and send preparation → wait for report → send report to doctor |
+| **Lab or imaging order** | GP orders a lipid profile or an MRI | Extract details → match patient → look up test → check eligibility and prior approval → find slots (or home collection) → propose → **coordinator approves** → book and send preparation → wait for report → **coordinator approves** → tell the doctor the report is ready |
 
 When something is unclear, the agent asks instead of guessing: missing details go back to the referring doctor, unclear patient matches go to the coordinator, and urgent cases go straight to a person.
 
@@ -176,7 +176,7 @@ clinicflow/
   apps/
     mock-services/      stand-ins for the insurer and the messaging provider
   packages/
-    agent/              state machine for referrals, model adapter, and the two tools that use a model
+    agent/              state machine for both workflows, model adapter, and the two tools that use a model
     tools/              intake schemas, missing-field check and the 12 tools that need no model
   data/
     catalog/            the 12 tests that can be ordered
@@ -199,7 +199,6 @@ clinicflow/
     worker/         BullMQ worker that runs the agent
     console/        server-rendered approval pages
   packages/
-    agent/          the test order state machine
     evals/          eval runner, scorers, baseline
     telemetry/      OpenTelemetry setup and PII masking
   data/
