@@ -100,7 +100,7 @@ The agent works through fourteen tools: nine for specialist referrals and five m
 
 | Tool | What it does | Changes data | Needs approval |
 | --- | --- | --- | --- |
-| `lookup_test` | Finds the test in a fixed test catalog: where it is done, how long it takes | No | No |
+| `lookup_test` | Finds the test in a fixed test catalog: its code, lab or imaging, whether it needs prior approval or allows home collection | No | No |
 | `get_prep_instructions` | Returns the preparation text for the test from the catalog | No | No |
 | `check_prior_auth` | Asks the mock payer whether a costly test needs prior approval, and requests it | Yes | Yes |
 | `find_test_slots` | Searches lab, imaging or home-collection slots | No | No |

@@ -4,6 +4,7 @@
   "license": "MIT",
   "type": "module",
   "exports": {
+    "./catalog": "./src/catalog.ts",
     "./intake": "./src/intake.ts"
   },
   "dependencies": {

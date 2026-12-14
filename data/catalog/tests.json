@@ -1,0 +1,14 @@
+[
+  {"code": "CBC", "name": "Complete blood count", "type": "lab", "needsPriorAuth": false, "homeCollection": true, "prep": null, "aliases": ["CBC", "full blood count", "FBC"]},
+  {"code": "LIPID", "name": "Lipid profile", "type": "lab", "needsPriorAuth": false, "homeCollection": true, "prep": "Fast 10 to 12 hours; water is fine", "aliases": ["lipid panel", "fasting lipid profile"]},
+  {"code": "FBS", "name": "Fasting blood sugar", "type": "lab", "needsPriorAuth": false, "homeCollection": true, "prep": "Fast 8 to 10 hours; water is fine", "aliases": ["FBS", "fasting blood glucose", "fasting glucose"]},
+  {"code": "HBA1C", "name": "HbA1c", "type": "lab", "needsPriorAuth": false, "homeCollection": true, "prep": null, "aliases": ["glycated haemoglobin", "glycated hemoglobin"]},
+  {"code": "TSH", "name": "Thyroid (TSH)", "type": "lab", "needsPriorAuth": false, "homeCollection": true, "prep": null, "aliases": ["TSH", "thyroid stimulating hormone"]},
+  {"code": "KFT", "name": "Kidney function", "type": "lab", "needsPriorAuth": false, "homeCollection": true, "prep": null, "aliases": ["KFT", "renal function", "RFT"]},
+  {"code": "LFT", "name": "Liver function", "type": "lab", "needsPriorAuth": false, "homeCollection": true, "prep": null, "aliases": ["LFT"]},
+  {"code": "URINE", "name": "Urine routine", "type": "lab", "needsPriorAuth": false, "homeCollection": true, "prep": "First morning sample", "aliases": ["routine urine"]},
+  {"code": "XRAY-CHEST", "name": "Chest X-ray", "type": "imaging", "needsPriorAuth": false, "homeCollection": false, "prep": "Remove metal jewellery", "aliases": ["X-ray chest", "chest xray", "xray chest", "CXR"]},
+  {"code": "USG-ABD", "name": "Abdominal ultrasound", "type": "imaging", "needsPriorAuth": false, "homeCollection": false, "prep": "Fast 6 hours", "aliases": ["ultrasound abdomen", "USG abdomen"]},
+  {"code": "CT-HEAD", "name": "CT head", "type": "imaging", "needsPriorAuth": true, "homeCollection": false, "prep": null, "aliases": ["head CT", "CT scan head", "head CT scan"]},
+  {"code": "MRI-KNEE", "name": "MRI knee", "type": "imaging", "needsPriorAuth": true, "homeCollection": false, "prep": "Remove all metal; tell staff about any implants", "aliases": ["knee MRI", "MRI left knee", "MRI right knee", "left knee MRI", "right knee MRI"]}
+]

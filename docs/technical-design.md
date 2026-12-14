@@ -72,14 +72,14 @@ type ToolResult<T> =
 | `send_message` | `recipientFhirId`, `text`, `idempotencyKey` | `messageId` | `RECIPIENT_NOT_ON_RECORD` |
 | `request_missing_info` | `referrerFhirId`, `missingFields`, `idempotencyKey` | `messageId` | `RECIPIENT_NOT_ON_RECORD` |
 | `lookup_test` | `testNameAsWritten` | `testCode`, name, type, `needsPriorAuth`, `homeCollection` | `NOT_IN_CATALOG` |
-| `get_prep_instructions` | `testCode` | `text` (verbatim from the catalog) | `NOT_IN_CATALOG` |
+| `get_prep_instructions` | `testCode` | `text` (verbatim from the catalog), or `null` if no preparation is needed | `NOT_IN_CATALOG` |
 | `check_prior_auth` | `memberId`, `testCode`, `idempotencyKey` | `required`, `status` (approved, pending, denied), `authId?` | `PAYER_UNAVAILABLE` |
 | `find_test_slots` | `testCode`, `urgency`, `homeCollection`, `address?`, `from`, `to` | Slots: `slotId`, start, place or home visit | `NO_SLOTS` |
 | `send_result_to_orderer` | `diagnosticReportId`, `orderingPractitionerId`, `idempotencyKey` | `messageId` | `RECIPIENT_NOT_ON_RECORD`, `REPORT_NOT_FINAL` |
 
 **Notes**
 
-- For a test order, `book_appointment` first creates the FHIR `ServiceRequest` and links the appointment to it.
+- For a test order, `book_appointment` first creates the FHIR `ServiceRequest` and links the appointment to it. The request keeps `testNameAsWritten`, so details such as "left knee" are not lost.
 - Errors marked retryable (`FHIR_UNAVAILABLE`, `PAYER_UNAVAILABLE`, `SLOT_TAKEN`) are retried; all others go straight to the failure path.
 - `send_message` and `send_result_to_orderer` only accept a recipient already on record in FHIR, never an address from the note.
 
@@ -106,6 +106,8 @@ One small mock service stands in for the insurance payer and the messaging provi
 ## Test catalog
 
 The catalog holds 12 tests in `data/catalog/tests.json`. The agent can only order tests that are in it, and preparation text is returned exactly as written here.
+
+Each test also lists aliases, the other ways doctors write it. `lookup_test` ignores case, punctuation and filler words such as "test" and "of the", then needs an exact match with a name or alias. It never picks the closest name, because "MRI brain" looks like "MRI knee". Anything else returns `NOT_IN_CATALOG`, and the run asks the ordering doctor.
 
 | Code | Test | Type | Prior approval | Home collection | Preparation (sample text) |
 | --- | --- | --- | --- | --- | --- |
