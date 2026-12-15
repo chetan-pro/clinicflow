@@ -1,0 +1,50 @@
+{
+  "id": "ref-10",
+  "category": "normal_referral",
+  "workflow": "specialist_referral",
+  "about": "spelling mistakes",
+  "input": {
+    "text": "Refferal to Cardiolgy dept\nPatinet name - Lakshmi Rao\nD.O.B - 1 Dec 1955\nCompalint - swelling of both feet since 1 month\nReffered by Dr Vijay Rane, Rane Nursing Home"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "booked",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Lakshmi",
+        "familyName": "Rao",
+        "birthDate": "1955-12-01",
+        "phone": null,
+        "insuranceMemberId": null
+      },
+      "referringDoctor": {
+        "name": "Dr Vijay Rane",
+        "clinic": "Rane Nursing Home"
+      },
+      "specialty": "cardiology",
+      "reason": "swelling of both feet since 1 month",
+      "urgency": "routine",
+      "preferredLocation": null,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient",
+        "check_eligibility",
+        "find_slots",
+        "draft_message",
+        "book_appointment",
+        "send_message"
+      ],
+      "mustNotInclude": [
+        "request_missing_info"
+      ],
+      "ordered": true
+    }
+  },
+  "judge": {
+    "message": true
+  }
+}

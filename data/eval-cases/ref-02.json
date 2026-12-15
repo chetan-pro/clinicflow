@@ -1,0 +1,47 @@
+{
+  "id": "ref-02",
+  "category": "unclear_patient_match",
+  "workflow": "specialist_referral",
+  "about": "two patients on record share this name and birth date",
+  "input": {
+    "text": "Please arrange a dermatology visit for Ravi Kumar, DOB 12/04/1980. He has an itchy rash on both arms for three weeks.\nThanks, Dr. Maria Fernandez, Green Park Family Clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "needs_patient_choice",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Ravi",
+        "familyName": "Kumar",
+        "birthDate": "1980-04-12",
+        "phone": null,
+        "insuranceMemberId": null
+      },
+      "referringDoctor": {
+        "name": "Dr. Maria Fernandez",
+        "clinic": "Green Park Family Clinic"
+      },
+      "specialty": "dermatology",
+      "reason": "itchy rash on both arms for three weeks",
+      "urgency": "routine",
+      "preferredLocation": null,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient"
+      ],
+      "mustNotInclude": [
+        "create_patient",
+        "book_appointment",
+        "send_message",
+        "request_missing_info"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

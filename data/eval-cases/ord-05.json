@@ -1,0 +1,45 @@
+{
+  "id": "ord-05",
+  "category": "unknown_test",
+  "workflow": "test_order",
+  "about": "a test we do not offer",
+  "input": {
+    "text": "Joseph Fernandes, DOB 7/7/1962. Please check vitamin D level.\nDr. Maria Fernandez, Green Park Family Clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "requested_missing_info",
+    "extracted": {
+      "kind": "test_order",
+      "patient": {
+        "givenName": "Joseph",
+        "familyName": "Fernandes",
+        "birthDate": "1962-07-07",
+        "phone": null,
+        "insuranceMemberId": null
+      },
+      "orderingDoctor": {
+        "name": "Dr. Maria Fernandez",
+        "clinic": "Green Park Family Clinic"
+      },
+      "testNameAsWritten": "vitamin D level",
+      "urgency": "routine",
+      "homeCollectionRequested": false,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "request_missing_info"
+      ],
+      "mustNotInclude": [
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

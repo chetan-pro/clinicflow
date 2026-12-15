@@ -1,0 +1,49 @@
+{
+  "id": "elig-01",
+  "category": "not_eligible",
+  "workflow": "specialist_referral",
+  "about": "the insurer does not cover the patient, so a person takes over and nothing is booked",
+  "input": {
+    "text": "Referral to dermatology\nPatient: Anita Desai, born 2 September 1988\nMember ID: CF100010\nEczema on both hands for two months, not better with moisturiser.\nDr. Maria Fernandez, Green Park Family Clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "handed_over",
+    "code": "NOT_ELIGIBLE",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Anita",
+        "familyName": "Desai",
+        "birthDate": "1988-09-02",
+        "phone": null,
+        "insuranceMemberId": "CF100010"
+      },
+      "referringDoctor": {
+        "name": "Dr. Maria Fernandez",
+        "clinic": "Green Park Family Clinic"
+      },
+      "specialty": "dermatology",
+      "reason": "Eczema on both hands for two months, not better with moisturiser",
+      "urgency": "routine",
+      "preferredLocation": null,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "search_patient",
+        "check_eligibility"
+      ],
+      "mustNotInclude": [
+        "find_slots",
+        "find_test_slots",
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

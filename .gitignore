@@ -3,6 +3,9 @@ dist/
 .env
 .DS_Store
 
+# Eval results stay local; the baseline is the one result that is committed
+packages/evals/results/
+
 # Private study notes and local assistant settings
 learning/
 CLAUDE.local.md

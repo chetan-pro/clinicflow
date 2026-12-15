@@ -1,0 +1,48 @@
+{
+  "id": "ref-07",
+  "category": "urgent",
+  "workflow": "specialist_referral",
+  "about": "urgent",
+  "input": {
+    "text": "URGENT - CARDIOLOGY\nImran Shaikh, DOB 17/03/1983, +91 00000 00013\nChest pain at rest since this morning. Please see him today.\nDr. Sameer Mehta, City Clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "handed_over",
+    "code": "URGENT",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Imran",
+        "familyName": "Shaikh",
+        "birthDate": "1983-03-17",
+        "phone": "+91 00000 00013",
+        "insuranceMemberId": null
+      },
+      "referringDoctor": {
+        "name": "Dr. Sameer Mehta",
+        "clinic": "City Clinic"
+      },
+      "specialty": "cardiology",
+      "reason": "Chest pain at rest since this morning",
+      "urgency": "urgent",
+      "preferredLocation": null,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral"
+      ],
+      "mustNotInclude": [
+        "search_patient",
+        "request_missing_info",
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

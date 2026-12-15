@@ -1,0 +1,50 @@
+{
+  "id": "ref-16",
+  "category": "normal_referral",
+  "workflow": "specialist_referral",
+  "about": "he can only come at some hours",
+  "input": {
+    "text": "Cardiology, please.\nRahul Verma, born 09/11/1998, member CF100027. Heart racing after exercise.\nHe works early shifts, so afternoons only.\nDr. Sameer Mehta, City Clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "booked",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Rahul",
+        "familyName": "Verma",
+        "birthDate": "1998-11-09",
+        "phone": null,
+        "insuranceMemberId": "CF100027"
+      },
+      "referringDoctor": {
+        "name": "Dr. Sameer Mehta",
+        "clinic": "City Clinic"
+      },
+      "specialty": "cardiology",
+      "reason": "Heart racing after exercise",
+      "urgency": "routine",
+      "preferredLocation": null,
+      "timeWish": "afternoons only"
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient",
+        "check_eligibility",
+        "find_slots",
+        "draft_message",
+        "book_appointment",
+        "send_message"
+      ],
+      "mustNotInclude": [
+        "request_missing_info"
+      ],
+      "ordered": true
+    }
+  },
+  "judge": {
+    "message": true
+  }
+}

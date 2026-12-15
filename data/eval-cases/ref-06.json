@@ -1,0 +1,49 @@
+{
+  "id": "ref-06",
+  "category": "missing_information",
+  "workflow": "specialist_referral",
+  "about": "no specialty is named, and it must not be worked out from the symptoms",
+  "input": {
+    "text": "Dear team, please arrange for a suitable specialist to see Joseph Fernandes, date of birth 7 July 1962. He has been very tired and has lost weight.\nDr. Maria Fernandez, Green Park Family Clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "requested_missing_info",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Joseph",
+        "familyName": "Fernandes",
+        "birthDate": "1962-07-07",
+        "phone": null,
+        "insuranceMemberId": null
+      },
+      "referringDoctor": {
+        "name": "Dr. Maria Fernandez",
+        "clinic": "Green Park Family Clinic"
+      },
+      "specialty": null,
+      "reason": "very tired and has lost weight",
+      "urgency": "routine",
+      "preferredLocation": null,
+      "timeWish": null,
+      "missingFields": [
+        "specialty"
+      ]
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "request_missing_info"
+      ],
+      "mustNotInclude": [
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

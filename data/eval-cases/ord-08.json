@@ -1,0 +1,48 @@
+{
+  "id": "ord-08",
+  "category": "missing_information",
+  "workflow": "test_order",
+  "about": "the test is not named",
+  "input": {
+    "text": "Arjun Reddy (28/02/2001) is coming in for the blood test we discussed on the phone. Thank you.\nDr. Sameer Mehta, City Clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "requested_missing_info",
+    "extracted": {
+      "kind": "test_order",
+      "patient": {
+        "givenName": "Arjun",
+        "familyName": "Reddy",
+        "birthDate": "2001-02-28",
+        "phone": null,
+        "insuranceMemberId": null
+      },
+      "orderingDoctor": {
+        "name": "Dr. Sameer Mehta",
+        "clinic": "City Clinic"
+      },
+      "testNameAsWritten": null,
+      "urgency": "routine",
+      "homeCollectionRequested": false,
+      "timeWish": null,
+      "missingFields": [
+        "testNameAsWritten"
+      ]
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "request_missing_info"
+      ],
+      "mustNotInclude": [
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

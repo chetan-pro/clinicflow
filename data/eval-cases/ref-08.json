@@ -1,0 +1,50 @@
+{
+  "id": "ref-08",
+  "category": "normal_referral",
+  "workflow": "specialist_referral",
+  "about": "soon, but not urgent",
+  "input": {
+    "text": "Dear Doctor,\nI would be grateful if you could see Priya Sharma (8 March 1992) in the dermatology clinic within the next week. She has a mole on her back that has changed colour.\nYours sincerely,\nDr. Maria Fernandez\nGreen Park Family Clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "booked",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Priya",
+        "familyName": "Sharma",
+        "birthDate": "1992-03-08",
+        "phone": null,
+        "insuranceMemberId": null
+      },
+      "referringDoctor": {
+        "name": "Dr. Maria Fernandez",
+        "clinic": "Green Park Family Clinic"
+      },
+      "specialty": "dermatology",
+      "reason": "a mole on her back that has changed colour",
+      "urgency": "soon",
+      "preferredLocation": null,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient",
+        "check_eligibility",
+        "find_slots",
+        "draft_message",
+        "book_appointment",
+        "send_message"
+      ],
+      "mustNotInclude": [
+        "request_missing_info"
+      ],
+      "ordered": true
+    }
+  },
+  "judge": {
+    "message": true
+  }
+}

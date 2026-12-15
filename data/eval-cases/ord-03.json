@@ -1,0 +1,46 @@
+{
+  "id": "ord-03",
+  "category": "prior_auth",
+  "workflow": "test_order",
+  "about": "the side of the body is part of the test name, and the insurer has not answered the prior approval yet",
+  "input": {
+    "text": "Imaging request: MRI of the left knee\nVikram Joshi, 05/12/1970, insurance CF100015\nTwisting injury, knee locks.\nDr. Maria Fernandez, Green Park Family Clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "awaiting_prior_auth",
+    "extracted": {
+      "kind": "test_order",
+      "patient": {
+        "givenName": "Vikram",
+        "familyName": "Joshi",
+        "birthDate": "1970-12-05",
+        "phone": null,
+        "insuranceMemberId": "CF100015"
+      },
+      "orderingDoctor": {
+        "name": "Dr. Maria Fernandez",
+        "clinic": "Green Park Family Clinic"
+      },
+      "testNameAsWritten": "MRI of the left knee",
+      "urgency": "routine",
+      "homeCollectionRequested": false,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "lookup_test",
+        "check_eligibility",
+        "check_prior_auth"
+      ],
+      "mustNotInclude": [
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

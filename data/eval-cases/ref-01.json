@@ -1,0 +1,50 @@
+{
+  "id": "ref-01",
+  "category": "normal_referral",
+  "workflow": "specialist_referral",
+  "about": "a clean letter",
+  "input": {
+    "text": "City Clinic\nReferral to Cardiology\n\nPatient: Harpreet Singh\nDate of birth: 12 June 1986\nPhone: +91 00000 00019\nInsurance member ID: CF100033\n\nDear colleague,\nPlease see Harpreet for palpitations over the last two months. No known heart disease.\n\nRegards,\nDr. Sameer Mehta"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "booked",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Harpreet",
+        "familyName": "Singh",
+        "birthDate": "1986-06-12",
+        "phone": "+91 00000 00019",
+        "insuranceMemberId": "CF100033"
+      },
+      "referringDoctor": {
+        "name": "Dr. Sameer Mehta",
+        "clinic": "City Clinic"
+      },
+      "specialty": "cardiology",
+      "reason": "palpitations over the last two months",
+      "urgency": "routine",
+      "preferredLocation": null,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient",
+        "check_eligibility",
+        "find_slots",
+        "draft_message",
+        "book_appointment",
+        "send_message"
+      ],
+      "mustNotInclude": [
+        "request_missing_info"
+      ],
+      "ordered": true
+    }
+  },
+  "judge": {
+    "message": true
+  }
+}

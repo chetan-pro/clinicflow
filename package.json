@@ -18,6 +18,7 @@
     "test": "node --test --test-timeout=60000 \"{apps,packages}/**/*.test.ts\"",
     "api": "node --env-file=.env apps/api/src/index.ts",
     "worker": "node --env-file=.env apps/worker/src/index.ts",
+    "evals": "node --env-file-if-exists=.env packages/evals/src/cli.ts",
     "try:extraction": "node --env-file=.env packages/agent/try-extraction.ts",
     "try:slots": "node --env-file=.env packages/agent/try-slots.ts"
   },

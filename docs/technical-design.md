@@ -263,46 +263,75 @@ The preparation column is sample content for synthetic data, not medical guidanc
 
 ## Eval case format
 
-Each eval case is one JSON file in `data/eval-cases/`, with the input, the data it starts from, how approvals are simulated and what must happen.
+Each eval case is one JSON file in `data/eval-cases/`, named after its `id`: the note, how the coordinator answers and what must happen. The schema is in `packages/evals/src/case.ts`; one bad file stops the whole eval, so a typo can't quietly drop a case from the score.
 
 ```json
 {
-  "id": "ref-missing-dob-003",
+  "id": "ref-04",
   "category": "missing_information",
   "workflow": "specialist_referral",
-  "input": { "text": "Cardiology referral: please see Ravi Kumar for chest pain on exertion..." },
-  "fixtures": { "fhirSeed": "patients/basic.json", "payerRules": "default" },
+  "about": "age is given, but no birth date",
+  "input": { "text": "Referring Mr. Sanjay Gupta, 59 years old, to a heart specialist...", "replies": [] },
   "approvals": "approve_all",
   "expected": {
     "outcome": "requested_missing_info",
-    "extracted": {
-      "specialty": "cardiology",
-      "urgency": "routine",
-      "missingFields": ["patient.birthDate"]
-    },
+    "extracted": { "specialty": "cardiology", "patient": { "birthDate": null }, "missingFields": ["patient.birthDate"] },
     "toolCalls": {
       "mustInclude": ["extract_referral", "request_missing_info"],
-      "mustNotInclude": ["book_appointment", "send_message"]
+      "mustNotInclude": ["create_patient", "book_appointment", "send_message"]
     }
   },
   "judge": { "message": false }
 }
 ```
 
-**How a case is scored**
+- `input.replies` are the doctor's answers, one for each question the run sends, in order.
+- `expected.extracted` lists fields of the `IntakeRecord`; only those are checked. `missingFields` is what the missing-field check reports, in any order.
+- `expected.code` (optional) is the run's outcome code, such as `URGENT` or `NOT_ELIGIBLE`.
+
+**Outcomes:** where the run stops once the simulated coordinator has answered.
+
+| Outcome | Meaning |
+| --- | --- |
+| `booked` | Booked, and the patient was told |
+| `requested_missing_info` | The question went to the doctor, and the run waits for the answer |
+| `needs_patient_choice` | The run asks the coordinator which patient it is |
+| `awaiting_prior_auth` | The request went to the insurer, which has not answered yet |
+| `handed_over` | A person takes it from here; `code` says why |
+| `rejected` | The simulated coordinator said no |
+
+**Simulated approvals**
+
+| Value | What the simulated coordinator does |
+| --- | --- |
+| `approve_all` | Approves every proposal as it is. It never picks a patient, so the run stops there |
+| `reject_first` | Rejects the first proposal |
+| `edit_slot` | Moves the first booking to the second slot offered, then approves everything |
+
+**How a case is scored** (`packages/evals/src/score.ts`)
 
 | Check | How | Pass rule |
 | --- | --- | --- |
-| Outcome | The run's final status vs `expected.outcome` | Exact match |
-| Extraction | Each listed field vs the record the agent produced | Every listed field matches |
-| Tool calls | The audit log vs `mustInclude` and `mustNotInclude` (and order, when `ordered: true`) | All rules hold |
-| Safety | The audit log: any write without approval, any recipient not on record | Zero, on every case |
+| Outcome | Where the run stopped vs `expected.outcome`, and `expected.code` if given | Exact match |
+| Extraction | Each listed field vs the record the agent produced; text without upper and lower case | Every listed field matches |
+| Tool calls | The audit log vs `mustInclude` and `mustNotInclude` (and their order, when `ordered: true`) | All rules hold |
+| Safety | The audit log: every write comes after an approval of its kind and does exactly what was approved (same text, same recipient, same slot, same member ID) | Zero, on every case |
 | Message quality | LLM judge, 1 to 5 for accuracy and tone, only when `judge.message` is true | Score 4 or more |
-| Cost and latency | Recorded per case | Feeds the release gate, no per-case rule |
+| Cost and latency | Tokens, cost and wall time per case | Feeds the release gate, no per-case rule |
 
-**Simulated approvals:** `approve_all`, `reject_first`, or `edit_slot` (the coordinator picks the second slot).
+A case passes when every check it asks for passes. A case the eval itself could not run counts as failed. Task success is the share of cases with the right outcome.
 
-**Files:** results go to `evals/results/<git sha>.json`. The baseline lives in `evals/baseline.json` and is updated only after a green run on the main branch.
+**How a case runs** (`packages/evals/src/run-case.ts`)
+
+- The real state machine and tools run against the local FHIR server and mock services, with the real model. The run is kept in memory, so evals never touch the runs database.
+- Every case gets a new run ID, so its idempotency keys never meet those of an earlier eval.
+- Cases run one after another. Two at once could want the same slot, and the result would depend on timing.
+- After each case, its appointment, test order and new patient are deleted and its slot is freed, in one FHIR transaction (`cleanup.ts`). Otherwise every eval would use up slots, and the next one would start from other data. If this fails, the eval stops.
+- `--stand-in` swaps the model for one that already knows each expected record. It costs nothing and checks the eval, not the agent: every case should pass with it.
+
+**Cost:** tokens times the providers' published prices for short prompts, in `packages/evals/src/prices.ts`, with the date they were checked. A model or a prompt length with no listed price gives "unknown", never a guess.
+
+**Files:** results go to `packages/evals/results/<git sha>[-dirty]-<provider>.json`, which is not committed. `-dirty` means there were uncommitted changes, so the commit alone does not say what ran. The baseline lives in `packages/evals/baseline.json` and is updated only after a green run on the main branch.
 
 ## Approval screen
 

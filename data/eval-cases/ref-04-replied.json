@@ -1,0 +1,53 @@
+{
+  "id": "ref-04-replied",
+  "category": "missing_information",
+  "workflow": "specialist_referral",
+  "about": "the birth date is missing, the doctor's reply gives it, and the run goes on to a booking",
+  "input": {
+    "text": "Referring Mr. Sanjay Gupta, 59 years old, to a heart specialist. Breathless when climbing stairs. Member ID CF100022.\nDr. Sameer Mehta, City Clinic",
+    "replies": [
+      "His date of birth is 23 May 1967."
+    ]
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "booked",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Sanjay",
+        "familyName": "Gupta",
+        "birthDate": "1967-05-23",
+        "phone": null,
+        "insuranceMemberId": "CF100022"
+      },
+      "referringDoctor": {
+        "name": "Dr. Sameer Mehta",
+        "clinic": "City Clinic"
+      },
+      "specialty": "cardiology",
+      "reason": "Breathless when climbing stairs",
+      "urgency": "routine",
+      "preferredLocation": null,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient",
+        "check_eligibility",
+        "find_slots",
+        "draft_message",
+        "book_appointment",
+        "send_message"
+      ],
+      "mustNotInclude": [
+        "request_missing_info"
+      ],
+      "ordered": true
+    }
+  },
+  "judge": {
+    "message": true
+  }
+}

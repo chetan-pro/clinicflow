@@ -30,6 +30,7 @@ It is built the way a production agent team would build it: tool calling inside 
   - [x] Runs, approvals and an append-only audit log in Postgres; queue and worker
   - [x] API and approval screen
 - [ ] Week 3: 120-case eval suite and the CI release gate
+  - [x] Eval runner and scorers (outcome, extraction, tool calls, safety, cost, run time), with 30 cases so far; checked with a stand-in model, not yet run with a real one
 - [ ] Week 4: tracing, dashboard, online evals, 500-run replay, write-up
 
 ---
@@ -170,10 +171,12 @@ Postgres and Redis use these ports so they don't clash with copies you may alrea
 | `npm test` | Run the unit tests; no API key needed |
 | `npm run api` | Start the API and the approval screen at `http://localhost:3000`; needs `.env` |
 | `npm run worker` | Start the worker that runs the agent; needs `.env` and costs money for every note |
+| `npm run evals -- --stand-in` | Run the eval cases with a stand-in model that knows the answers; checks the eval itself, costs nothing |
+| `npm run evals` | Run the eval cases with the real model in `.env` (`-- --provider openai` for the other one); costs money |
 | `npm run try:extraction` | Read all 26 notes with a real model and compare with the correct answers; needs `.env` and costs money |
 | `npm run try:slots` | Let a real model choose slots for 6 wishes and check every one; needs `.env` and costs money |
 
-**Planned:** `docker compose up` will start the whole system, with the Langfuse dashboard at `http://localhost:3001`. `npm run evals` will run the eval suite.
+**Planned:** `docker compose up` will start the whole system, with the Langfuse dashboard at `http://localhost:3001`.
 
 ---
 
@@ -189,10 +192,12 @@ clinicflow/
     worker/             takes runs from the queue and moves them forward
   packages/
     agent/              state machine for both workflows, model adapter, and the parts that use a model
+    evals/              eval runner, scorers and prices
     runs/               runs, approvals and audit log in Postgres; the queue
     tools/              intake schemas, missing-field check and the 12 tools that need no model
   data/
     catalog/            the 12 tests that can be ordered
+    eval-cases/         eval cases, one JSON file each
     fhir/               the synthetic clinic: patients, doctors, places
     referrals/          synthetic notes with their correct answers
   infra/
@@ -208,11 +213,9 @@ clinicflow/
 
 ```
   packages/
-    evals/          eval runner, scorers, baseline
     telemetry/      OpenTelemetry setup and PII masking
   data/
     synthea/        generated patients
-    eval-cases/     120 eval cases (JSON)
   .github/workflows/eval-gate.yml
 ```
 

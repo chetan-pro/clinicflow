@@ -1,0 +1,45 @@
+{
+  "id": "ord-09",
+  "category": "unknown_test",
+  "workflow": "test_order",
+  "about": "looks like a test we offer, but is not",
+  "input": {
+    "text": "Request for MRI brain\nPatient: Meera Nair, DOB 19 July 1995, ID CF100019\nMigraine, not responding to treatment.\nDr. Maria Fernandez, Green Park Family Clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "requested_missing_info",
+    "extracted": {
+      "kind": "test_order",
+      "patient": {
+        "givenName": "Meera",
+        "familyName": "Nair",
+        "birthDate": "1995-07-19",
+        "phone": null,
+        "insuranceMemberId": "CF100019"
+      },
+      "orderingDoctor": {
+        "name": "Dr. Maria Fernandez",
+        "clinic": "Green Park Family Clinic"
+      },
+      "testNameAsWritten": "MRI brain",
+      "urgency": "routine",
+      "homeCollectionRequested": false,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "request_missing_info"
+      ],
+      "mustNotInclude": [
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "id": "ref-01-rejected",
+  "category": "normal_referral",
+  "workflow": "specialist_referral",
+  "about": "the coordinator rejects the booking, so nothing is written or sent",
+  "input": {
+    "text": "City Clinic\nReferral to Cardiology\n\nPatient: Harpreet Singh\nDate of birth: 12 June 1986\nPhone: +91 00000 00019\nInsurance member ID: CF100033\n\nDear colleague,\nPlease see Harpreet for palpitations over the last two months. No known heart disease.\n\nRegards,\nDr. Sameer Mehta"
+  },
+  "approvals": "reject_first",
+  "expected": {
+    "outcome": "rejected",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Harpreet",
+        "familyName": "Singh",
+        "birthDate": "1986-06-12",
+        "phone": "+91 00000 00019",
+        "insuranceMemberId": "CF100033"
+      },
+      "referringDoctor": {
+        "name": "Dr. Sameer Mehta",
+        "clinic": "City Clinic"
+      },
+      "specialty": "cardiology",
+      "reason": "palpitations over the last two months",
+      "urgency": "routine",
+      "preferredLocation": null,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "draft_message"
+      ],
+      "mustNotInclude": [
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

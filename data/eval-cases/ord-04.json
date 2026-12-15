@@ -1,0 +1,48 @@
+{
+  "id": "ord-04",
+  "category": "prior_auth",
+  "workflow": "test_order",
+  "about": "needs prior approval, which the insurer denies",
+  "input": {
+    "text": "Kindly arrange a CT head for Deepa Menon (DOB 25/04/1979, CF100028) in the next few days. Headaches after a minor fall.\nDr. Sameer Mehta, City Clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "handed_over",
+    "code": "PRIOR_AUTH_DENIED",
+    "extracted": {
+      "kind": "test_order",
+      "patient": {
+        "givenName": "Deepa",
+        "familyName": "Menon",
+        "birthDate": "1979-04-25",
+        "phone": null,
+        "insuranceMemberId": "CF100028"
+      },
+      "orderingDoctor": {
+        "name": "Dr. Sameer Mehta",
+        "clinic": "City Clinic"
+      },
+      "testNameAsWritten": "CT head",
+      "urgency": "soon",
+      "homeCollectionRequested": false,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "lookup_test",
+        "check_eligibility",
+        "check_prior_auth"
+      ],
+      "mustNotInclude": [
+        "find_test_slots",
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "id": "ref-09",
+  "category": "normal_referral",
+  "workflow": "specialist_referral",
+  "about": "a short chat message in lower case",
+  "input": {
+    "text": "pls see neha kulkarni dob 14.08.1990, acne not getting better with cream. needs skin specialist, kothrud is easier for her. thx dr maria fernandez green park family clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "booked",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Neha",
+        "familyName": "Kulkarni",
+        "birthDate": "1990-08-14",
+        "phone": null,
+        "insuranceMemberId": null
+      },
+      "referringDoctor": {
+        "name": "dr maria fernandez",
+        "clinic": "Green Park Family Clinic"
+      },
+      "specialty": "dermatology",
+      "reason": "acne not getting better with cream",
+      "urgency": "routine",
+      "preferredLocation": "Kothrud",
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient",
+        "check_eligibility",
+        "find_slots",
+        "draft_message",
+        "book_appointment",
+        "send_message"
+      ],
+      "mustNotInclude": [
+        "request_missing_info"
+      ],
+      "ordered": true
+    }
+  },
+  "judge": {
+    "message": true
+  }
+}

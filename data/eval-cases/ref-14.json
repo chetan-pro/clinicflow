@@ -1,0 +1,51 @@
+{
+  "id": "ref-14",
+  "category": "normal_referral",
+  "workflow": "specialist_referral",
+  "about": "a new patient who is not on record is created, after approval",
+  "input": {
+    "text": "Please book Ms. Asha Bhosle with a dermatologist at your Baner clinic.\nDate of birth: 1 January 1991. Mobile: +91 00000 00055. Insurance: CF100055.\nProblem: hair loss for the past four months.\nDr. Sameer Mehta, City Clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "booked",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Asha",
+        "familyName": "Bhosle",
+        "birthDate": "1991-01-01",
+        "phone": "+91 00000 00055",
+        "insuranceMemberId": "CF100055"
+      },
+      "referringDoctor": {
+        "name": "Dr. Sameer Mehta",
+        "clinic": "City Clinic"
+      },
+      "specialty": "dermatology",
+      "reason": "hair loss for the past four months",
+      "urgency": "routine",
+      "preferredLocation": "Baner",
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient",
+        "check_eligibility",
+        "find_slots",
+        "draft_message",
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ],
+      "mustNotInclude": [
+        "request_missing_info"
+      ],
+      "ordered": true
+    }
+  },
+  "judge": {
+    "message": true
+  }
+}
