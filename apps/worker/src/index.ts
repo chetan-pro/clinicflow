@@ -1,5 +1,6 @@
 import { modelConfig } from "@clinicflow/agent/config";
 import { createModel } from "@clinicflow/agent/model";
+import { judgeConfig } from "@clinicflow/evals/judge";
 import { connectDb } from "@clinicflow/runs/db";
 import { setting } from "@clinicflow/runs/env";
 import { connectQueue } from "@clinicflow/runs/queue";
@@ -19,12 +20,15 @@ const db = connectDb(setting("DATABASE_URL"));
 await createTables(db);
 const queue = await connectQueue(redisUrl);
 const tracer = tracerFromEnv(process.env);
+const judgeSetup = judgeConfig(process.env, models.large.provider);
+if (typeof judgeSetup === "string") console.log(`Online evals are off: ${judgeSetup}`);
+const judge = typeof judgeSetup === "string" ? null : { model: createModel(judgeSetup), name: judgeSetup.model };
 
 const worker = startWorker({
   db,
   queue,
   redisUrl,
-  tracer,
+  watchers: { tracer, judge },
   services: {
     ...services,
     connectModel: (size, onCall) => createModel({ ...models[size], onCall }),

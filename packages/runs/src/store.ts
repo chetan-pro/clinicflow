@@ -205,6 +205,11 @@ async function addEvents(tx: Queries, runId: string, events: AuditEvent[]): Prom
   );
 }
 
+/** Adds one event to a run's audit log without changing the run, such as the online judge's verdict. */
+export function addAuditEvent(db: Queries, runId: string, event: AuditEvent): Promise<void> {
+  return addEvents(db, runId, [event]);
+}
+
 export async function auditLog(db: Queries, runId: string): Promise<AuditEvent[]> {
   const { rows } = await db.query(
     "SELECT at, kind, name, result, details FROM audit_events WHERE run_id = $1 ORDER BY id",

@@ -6,6 +6,7 @@
   "exports": {
     "./db": "./src/db.ts",
     "./env": "./src/env.ts",
+    "./metrics": "./src/metrics.ts",
     "./queue": "./src/queue.ts",
     "./store": "./src/store.ts"
   },

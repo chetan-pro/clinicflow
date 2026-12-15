@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { clinicWhen } from "@clinicflow/agent/clinic-time";
 import type { Offer, Proposal, Run, Status, Step } from "@clinicflow/agent/run";
+import type { Alert, Dashboard } from "@clinicflow/runs/metrics";
 import type { ListedRun } from "@clinicflow/runs/store";
 import { checkComplete, type IntakeRecord } from "@clinicflow/tools/intake";
 import { type Html, html } from "./html.ts";
@@ -64,7 +65,7 @@ ${refreshSeconds && html`<meta http-equiv="refresh" content="${refreshSeconds}">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header><a class="brand" href="/">ClinicFlow</a><span class="notice">Synthetic data only. Not for clinical use.</span><a class="button" href="/new">Add a note</a></header>
+<header><a class="brand" href="/">ClinicFlow</a><span class="notice">Synthetic data only. Not for clinical use.</span><a href="/dashboard">Dashboard</a><a class="button" href="/new">Add a note</a></header>
 <main>${body}</main>
 </body>
 </html>`;
@@ -269,3 +270,47 @@ const shortTime = (at: string) => {
   const { date, time } = clinicWhen(at);
   return `${date.split(" ").slice(1, 3).join(" ")}, ${time}`;
 };
+
+const percent = (value: number | null) => (value === null ? "no data yet" : `${(value * 100).toFixed(1)}%`);
+const seconds = (ms: number) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
+const dollars = (value: number | null, digits = 4) => (value === null ? "unknown" : `$${value.toFixed(digits)}`);
+const codes = (counts: Record<string, number>) => Object.entries(counts).map(([code, n]) => `${code} ×${n}`).join(", ");
+const tile = (label: string, value: string, note?: string) =>
+  html`<div class="card tile"><small>${label}</small><strong>${value}</strong>${note && html`<small>${note}</small>`}</div>`;
+
+/** Numbers for runs that started in the window, from the audit log. Alerts compare it with the window before. */
+export function dashboardPage(d: Dashboard, alerts: Alert[], days: number): Html {
+  const { runs, decisions, tools, cost, messages } = d;
+  const changed = decisions.edited + decisions.rejected;
+  const handedOver = runs.handedOver.reduce((sum, h) => sum + h.count, 0);
+  const windows = [1, 7, 30].map((n) => (n === days ? html` <strong>${n} d</strong>` : html` <a href="/dashboard?days=${n}">${n} d</a>`));
+  const failing = tools.byTool.filter((t) => t.failed > 0);
+  const body = html`<div class="title"><h1>Dashboard</h1>
+<span class="status">Runs that started in the last ${days === 1 ? "day" : `${days} days`}:${windows}</span></div>
+<section>${alerts.length ? alerts.map((alert) => html`<p class="problem">${alert.text}</p>`) : html`<p class="quiet">No alerts.</p>`}</section>
+<section><h2>Quality</h2><div class="tiles">
+${tile("Task success", percent(d.taskSuccess), `${runs.done} done of ${runs.ended} ended; ${runs.waiting} still open`)}
+${tile("Proposals edited or rejected", percent(decisions.total ? changed / decisions.total : null),
+    `${decisions.edited} edited, ${decisions.rejected} rejected, ${decisions.takenOver} taken over, of ${decisions.total}`)}
+${tile("Messages passed by the judge", messages.judged ? percent(messages.passed / messages.judged) : "none judged yet",
+    `${messages.passed} of ${messages.judged}, from a 10% sample`)}
+</div><p class="quiet">Runs handed to a person on purpose (urgent notes, no insurance) count as not done, so task success here is a floor. Whether each run did the right thing is measured by the eval suite.</p></section>
+<section><h2>Reliability</h2><div class="tiles">
+${tile("Tool calls that failed", percent(tools.calls ? tools.failed / tools.calls : null), `${tools.failed} of ${tools.calls}`)}
+${tile("Retries per run", d.retriesPerRun === null ? "no data yet" : d.retriesPerRun.toFixed(2))}
+${tile("Handed to a person", String(handedOver), runs.handedOver.map((h) => `${h.code} ×${h.count}`).join(", ") || undefined)}
+</div>${failing.length > 0 && html`<div class="scroll"><table><thead><tr><th>Tool</th><th>Failed</th><th>Errors</th></tr></thead>
+<tbody>${failing.map((t) => html`<tr><td>${t.name}</td><td>${t.failed} of ${t.calls}</td><td>${codes(t.codes)}</td></tr>`)}</tbody></table></div>`}</section>
+<section><h2>Latency</h2><div class="tiles">
+${tile("Note to first stop, p50", d.toFirstStop ? seconds(d.toFirstStop.p50) : "no data yet", "until a person is asked, or the run ends")}
+${tile("Note to first stop, p95", d.toFirstStop ? seconds(d.toFirstStop.p95) : "no data yet", d.toFirstStop ? `${d.toFirstStop.count} runs` : undefined)}
+</div>${d.perStep.length > 0 && html`<div class="scroll"><table><thead><tr><th>Step</th><th>p50</th><th>p95</th><th>Tokens</th><th>Times</th></tr></thead>
+<tbody>${d.perStep.map((s) => html`<tr><td>${s.step}</td><td>${seconds(s.p50)}</td><td>${seconds(s.p95)}</td><td>${s.tokens}</td><td>${s.count}</td></tr>`)}</tbody></table></div>
+<p class="quiet">Time spent in model and tool calls in each step.</p>`}</section>
+<section><h2>Cost</h2><div class="tiles">
+${tile("Cost per run", dollars(cost.perRun))}
+${tile("Cost in all", dollars(cost.total, 2))}
+</div>${cost.byModel.length > 0 && html`<div class="scroll"><table><thead><tr><th>Model</th><th>Calls</th><th>Tokens</th><th>Cost</th></tr></thead>
+<tbody>${cost.byModel.map((m) => html`<tr><td>${m.model}</td><td>${m.calls}</td><td>${m.tokens}</td><td>${dollars(m.cost)}</td></tr>`)}</tbody></table></div>`}</section>`;
+  return layout("Dashboard", body, 60);
+}

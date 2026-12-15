@@ -415,6 +415,35 @@ Without keys (a fork, or before they are added), only steps 1 and 2 run, and the
 
 A tool's arguments are JSON, so they are masked field by field; slot IDs, dates of visits and idempotency keys stay readable. The test `packages/telemetry/src/tracing.test.ts` runs a whole referral and fails if a name, birth date, phone, member ID or reason appears in any span.
 
+## Dashboard, online evals and alerts
+
+`/dashboard?days=7` (1, 7 or 30 days; at most 90) shows the runs that started in that window. Every number is computed from the audit log and the approvals table at the moment the page is opened (`packages/runs/src/metrics.ts`), so it always agrees with them. There is no separate metrics store.
+
+| Area | Number | How it is counted |
+| --- | --- | --- |
+| Quality | Task success | Runs that ended `done`, out of runs that ended. Runs handed over on purpose (urgent, no insurance) count as not done, so this is a floor; the eval suite measures whether each run did the right thing |
+| Quality | Proposals edited or rejected | Decisions on bookings, questions, report messages and prior-approval requests: a changed message or slot is an edit, a rejection is a rejection. An approval with the text untouched is not an edit |
+| Quality | Messages passed by the judge | Online eval verdicts in the window |
+| Reliability | Tool calls that failed | Tool calls whose result is not `ok`, with each tool's error codes |
+| Reliability | Retries per run | Calls to a tool that already failed in the same step, per run |
+| Reliability | Handed to a person | Ended runs with status `handed_over`, by outcome code |
+| Latency | Note to first stop, p50 and p95 | From the note to the last step before the first decision, or to the last step if no one was asked |
+| Latency | Per step, p50 and p95 | Time spent in the model and tool calls of each step, with its tokens |
+| Cost | Per run, in all, by model | Tokens of every model call times `packages/agent/src/prices.ts`; "unknown" if a model has no price |
+
+**Online eval:** when the worker saves the step that sent a booking message, and the run is in the sample, the judge from the eval suite scores the message that was sent. The sample is 10%, picked from a hash of the run ID, so each run is judged by one worker at most, and anyone can recompute the sample. The verdict ("pass", "fail" or the judge's error code) is added to the run's audit log as an `online_eval` event. The judge is the other provider's large model, as in CI; without its key the worker says at start that online evals are off. A judge that fails never stops the run; the message is already sent.
+
+**Alerts:** the page compares the window with the one before it and shows one banner per problem.
+
+| Alert | When | Needs at least |
+| --- | --- | --- |
+| Task success fell | 10 points or more below the window before | 20 ended runs in both windows |
+| A tool fails | 5% or more of its calls fail; one banner per tool, with its error codes, however many runs it broke | 20 calls of that tool |
+| Cost over budget | Cost per run above $0.10 | A known price for every model |
+| Weak messages | Under 90% of judged messages pass | 10 judged messages |
+
+The limits are starting values in `ALERTS`, to be tuned with real traffic. The alerts are shown on the page only; nothing pages a person yet.
+
 ## Approval screen
 
 The coordinator works from two server-rendered pages: a queue of runs waiting for a decision, and one run's detail page with the proposal and its actions. The code is in `apps/api`. The pages have no JavaScript.
@@ -424,6 +453,7 @@ The coordinator works from two server-rendered pages: a queue of runs waiting fo
 | `POST /api/runs` | Takes a note: `id` (a UUID the sender makes) and `text`. Sending the same note twice with one ID gives one run |
 | `GET /api/runs/:id` | `status`, `outcome` and `booking` of one run |
 | `/`, `/new`, `/runs/:id` | The pages for the coordinator |
+| `/dashboard` | Quality, reliability, latency and cost of recent runs, with alerts |
 
 **Queue page**
 

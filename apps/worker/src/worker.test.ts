@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import type { IntakeRecord } from "@clinicflow/tools/intake";
@@ -6,6 +7,7 @@ import type { RunQueue } from "@clinicflow/runs/queue";
 import { auditLog, changeRun, createRun, createTables, decideRun, loadRun, type RunRef } from "@clinicflow/runs/store";
 import { addReply } from "@clinicflow/agent/run";
 import { clinic, inbox, NOW, says } from "../../../packages/agent/src/clinic.fixture.ts";
+import { sampled } from "@clinicflow/evals/online";
 import { queueDueRuns, workOnRun } from "./worker.ts";
 
 const db = new PGlite();
@@ -159,8 +161,30 @@ test("with a tracer, the worker traces every step it saved, with the calls of th
     shutdown: async () => {},
   };
   const { id } = await createRun(db, "note");
-  await workOnRun(db, engine, id, tracer);
+  await workOnRun(db, engine, id, { tracer });
   const { run } = (await loadRun(db, id))!;
   assert.deepEqual(traced.map((t) => t.step), run.history.map((h) => h.event));
   assert.deepEqual(traced[0]?.calls, ["extract_referral"]);
+});
+
+test("the message of a sampled run is judged once, and the verdict goes into its audit log", async () => {
+  const good = { accuracy: 5, tone: 5, medicalAdvice: false, problems: [] };
+  let asked = 0;
+  const judge = { name: "judge-model", model: { answer: async () => (asked++, says(good)) } };
+  const idWhere = (inSample: boolean) => {
+    for (;;) {
+      const id = randomUUID();
+      if (sampled(id) === inSample) return id;
+    }
+  };
+  for (const inSample of [true, false]) {
+    const { engine } = clinic(order);
+    const { id } = await createRun(db, "note", idWhere(inSample));
+    await workOnRun(db, engine, id, { judge });
+    await approve(id);
+    await workOnRun(db, engine, id, { judge });
+    const verdicts = (await auditLog(db, id)).filter((e) => e.kind === "online_eval");
+    assert.deepEqual(verdicts.map((v) => [v.name, v.result]), inSample ? [["judge-model", "pass"]] : []);
+  }
+  assert.equal(asked, 1);
 });

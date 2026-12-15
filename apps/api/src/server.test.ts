@@ -166,3 +166,13 @@ test("if the database fails, the page says so and hides the details", async (t) 
   assert.equal(answer.statusCode, 500);
   assert.ok(!answer.body.includes("secret detail"));
 });
+
+test("the dashboard shows the numbers of the window asked for, and refuses a window it can't show", async () => {
+  await run({ status: "done", outcome: { code: "BOOKED", message: "Booked" } });
+  const page = await get("/dashboard?days=1");
+  assert.equal(page.statusCode, 200);
+  assert.match(page.body, /<h1>Dashboard<\/h1>/);
+  assert.match(page.body, /Task success/);
+  assert.match(page.body, /No alerts\./);
+  assert.equal((await get("/dashboard?days=400")).statusCode, 400);
+});

@@ -4,10 +4,11 @@ import type { RunQueue } from "@clinicflow/runs/queue";
 import {
   type Changed, changeRun, createRun, decideRun, IdTakenError, listRuns, loadRun, type RunRef,
 } from "@clinicflow/runs/store";
+import { alertsFor, dashboard } from "@clinicflow/runs/metrics";
 import fastify, { type FastifyReply } from "fastify";
 import { z } from "zod";
 import type { Html } from "./html.ts";
-import { messagePage, newNotePage, queuePage, runPage } from "./pages.ts";
+import { dashboardPage, messagePage, newNotePage, queuePage, runPage } from "./pages.ts";
 import { STYLE } from "./style.ts";
 
 const RunId = z.uuid().toLowerCase();
@@ -17,6 +18,7 @@ const Note = z.object({ id: RunId, text: FormText.pipe(z.string().trim().min(1).
 const Reply = z.object({ text: FormText.pipe(z.string().trim().max(5_000)) });
 const Close = z.object({ note: z.string().trim().max(1_000) });
 const ProposalId = z.object({ proposalId: z.coerce.number().int() });
+const Window = z.object({ days: z.coerce.number().int().min(1).max(90).default(7) });
 const Answer = z.discriminatedUnion("action", [
   z.object({ action: z.literal("approve"), text: FormText.pipe(z.string().max(2_000)).optional() }),
   z.object({ action: z.literal("change_slot"), slotId: z.string() }),
@@ -102,6 +104,17 @@ export function buildServer(
   });
 
   app.get("/new", (_request, reply) => page(reply, newNotePage()));
+
+  app.get("/dashboard", async (request, reply) => {
+    const { days } = Window.parse(request.query);
+    const until = now();
+    const since = new Date(until.getTime() - days * 86_400_000);
+    const [current, before] = await Promise.all([
+      dashboard(db, since, until),
+      dashboard(db, new Date(since.getTime() - days * 86_400_000), since),
+    ]);
+    return page(reply, dashboardPage(current, alertsFor(current, before), days));
+  });
 
   app.post("/runs", async (request, reply) => {
     const { id, text } = Note.parse(request.body);

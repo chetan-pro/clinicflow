@@ -5,6 +5,8 @@
   "type": "module",
   "exports": {
     "./case": "./src/case.ts",
+    "./judge": "./src/judge.ts",
+    "./online": "./src/online.ts",
     "./run-case": "./src/run-case.ts",
     "./score": "./src/score.ts"
   },

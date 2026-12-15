@@ -5,6 +5,7 @@
   "type": "module",
   "dependencies": {
     "@clinicflow/agent": "*",
+    "@clinicflow/evals": "*",
     "@clinicflow/runs": "*",
     "@clinicflow/telemetry": "*",
     "@clinicflow/tools": "*"

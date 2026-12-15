@@ -36,6 +36,7 @@ It is built the way a production agent team would build it: tool calling inside 
   - [x] Release gate and GitHub Action (the paid part runs once keys are added to the repository)
 - [ ] Week 4: tracing, dashboard, online evals, 500-run replay, write-up
   - [x] Tracing: every step the worker saves becomes OpenTelemetry spans, with personal data masked; checked with a local Langfuse
+  - [x] Dashboard at `/dashboard`, from the audit log, with alerts; online eval of a 10% sample of sent messages (needs the judge's key)
 
 ---
 
@@ -177,7 +178,7 @@ Postgres and Redis use these ports so they don't clash with copies you may alrea
 | `npm run seed` | Load the synthetic patients, doctors and slots; safe to run again |
 | `npm run typecheck` | Check the TypeScript types |
 | `npm test` | Run the unit tests; no API key needed |
-| `npm run api` | Start the API and the approval screen at `http://localhost:3000`; needs `.env` |
+| `npm run api` | Start the API and the approval screen at `http://localhost:3000`, and the dashboard at `/dashboard`; needs `.env` |
 | `npm run worker` | Start the worker that runs the agent; needs `.env` and costs money for every note |
 | `npm run evals -- --stand-in` | Run the eval cases with a stand-in model that knows the answers; checks the eval itself, costs nothing |
 | `npm run evals` | Run the eval cases with the real model in `.env` (`-- --provider openai` for the other one); costs money |

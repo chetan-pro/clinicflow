@@ -53,6 +53,9 @@ button:hover, .button:hover { border-color: var(--accent); }
 .row button { flex: none; }
 .choices { display: grid; gap: 8px; margin-bottom: 8px; }
 .secondary { display: grid; gap: 16px; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.tile { display: grid; gap: 4px; margin: 0; }
+.tile strong { font-size: 26px; font-variant-numeric: tabular-nums; }
 .history { margin: 0; padding: 0; list-style: none; }
 .history li { padding: 6px 0; border-bottom: 1px solid var(--line); }
 .history time { display: inline-block; width: 12em; color: var(--quiet); font-variant-numeric: tabular-nums; }
