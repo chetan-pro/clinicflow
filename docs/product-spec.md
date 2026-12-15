@@ -223,7 +223,7 @@ Every run is traced with OpenTelemetry and sent to a self-hosted Langfuse, so qu
 
 **Alerts:** grouped and de-duplicated, so one broken tool raises one alert, not hundreds. Alerts fire on a drop in task success, a rise in tool errors, or cost per run going over budget.
 
-**Demo traffic:** a replay script runs 500 synthetic referrals, so the dashboard shows realistic numbers in the README and the write-up.
+**Demo traffic:** a replay script sends 500 synthetic notes (referrals and test orders) through the API, the queue and the worker, and answers as the coordinator, so the dashboard shows realistic numbers in the README and the write-up. With the stand-in model it measures the system around the model; with a real worker running, it measures the model too.
 
 ## Tech stack and repo layout
 

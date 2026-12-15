@@ -444,6 +444,18 @@ A tool's arguments are JSON, so they are masked field by field; slot IDs, dates 
 
 The limits are starting values in `ALERTS`, to be tuned with real traffic. The alerts are shown on the page only; nothing pages a person yet.
 
+## Replay
+
+`apps/worker/src/replay.ts` (`npm run replay -- --runs 500`) is the demo traffic.
+
+1. It checks that the API answers at `http://localhost:3000` and that the synthetic clinic is loaded.
+2. It starts a worker in its own process with a stand-in model. That model answers every note with the record its eval case expects. A note asked without its reply gets the record of the case without replies, so a run that should ask the doctor does ask.
+3. It sends the notes over HTTP to `POST /api/runs`, taking the usable eval cases in turn.
+4. It acts as the coordinator through the approval screen's own endpoints, following each case's approval plan, and posts the doctor's reply where the case has one. A run stops counting when it ends, when it waits for the outside world (report, insurer), or when it waits for an answer the replay can't give (picking a patient, a reply the case lacks).
+5. It prints and saves (`packages/evals/results/replay-<commit>-stand-in.json`) the wall time, where each run stopped, and the dashboard numbers for its window. Then it undoes every FHIR write (`--keep` leaves them). The runs stay in Postgres, which is what the dashboard shows.
+
+Any other worker must be stopped first, or it takes some of the runs with its own model.
+
 ## Approval screen
 
 The coordinator works from two server-rendered pages: a queue of runs waiting for a decision, and one run's detail page with the proposal and its actions. The code is in `apps/api`. The pages have no JavaScript.

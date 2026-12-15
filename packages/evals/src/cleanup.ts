@@ -6,7 +6,7 @@ import type { CaseResult } from "./run-case.ts";
  * would start from other data and its numbers could not be compared. It all happens in one transaction.
  * Messages stay in the mock outbox: their keys are new on every eval, so they change nothing.
  */
-export async function undoCase(fhirUrl: string, { run, calls }: CaseResult): Promise<string[]> {
+export async function undoCase(fhirUrl: string, { run, calls }: Pick<CaseResult, "run" | "calls">): Promise<string[]> {
   const entry: object[] = [];
   const undone: string[] = [];
   const remove = (url: string) => {

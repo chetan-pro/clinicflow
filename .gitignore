@@ -9,3 +9,4 @@ packages/evals/results/
 # Private study notes and local assistant settings
 learning/
 CLAUDE.local.md
+.claude/

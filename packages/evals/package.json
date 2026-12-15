@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./case": "./src/case.ts",
+    "./cleanup": "./src/cleanup.ts",
     "./judge": "./src/judge.ts",
     "./online": "./src/online.ts",
     "./run-case": "./src/run-case.ts",

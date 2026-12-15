@@ -25,7 +25,8 @@
     "try:extraction": "node --env-file=.env packages/agent/try-extraction.ts",
     "try:slots": "node --env-file=.env packages/agent/try-slots.ts",
     "langfuse:up": "docker compose -f infra/langfuse/docker-compose.yml up -d --wait",
-    "langfuse:down": "docker compose -f infra/langfuse/docker-compose.yml down"
+    "langfuse:down": "docker compose -f infra/langfuse/docker-compose.yml down",
+    "replay": "node --env-file-if-exists=.env apps/worker/src/replay.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",

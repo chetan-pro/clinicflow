@@ -37,6 +37,7 @@ It is built the way a production agent team would build it: tool calling inside 
 - [ ] Week 4: tracing, dashboard, online evals, 500-run replay, write-up
   - [x] Tracing: every step the worker saves becomes OpenTelemetry spans, with personal data masked; checked with a local Langfuse
   - [x] Dashboard at `/dashboard`, from the audit log, with alerts; online eval of a 10% sample of sent messages (needs the judge's key)
+  - [x] 500-run replay through the API, queue and worker with a stand-in model, and the [write-up](docs/write-up.md)
 
 ---
 
@@ -110,15 +111,28 @@ The case format, scoring, judge and gate rules are in [docs/technical-design.md]
 
 ## Results
 
-*To be published after the first full eval runs and the 500-run replay.*
+**With real models: not run yet.** The project still needs personal API keys. Until then, this table stays empty rather than estimated.
 
 | Metric | OpenAI | Anthropic |
 | --- | --- | --- |
-| Task success | TBD | TBD |
-| Safety violations | TBD (must be 0) | TBD (must be 0) |
-| Extraction accuracy | TBD | TBD |
-| Cost per run | TBD | TBD |
-| p95 time to proposal | TBD | TBD |
+| Task success | not run yet | not run yet |
+| Safety violations | not run yet (must be 0) | not run yet (must be 0) |
+| Extraction accuracy | not run yet | not run yet |
+| Cost per run | not run yet | not run yet |
+| p95 time to proposal | not run yet | not run yet |
+
+**Measured so far, with a stand-in model** that knows each note's answer, takes 0 ms and costs nothing. These numbers test everything around the model, on one laptop, on 15 December 2026:
+
+| What | Result |
+| --- | --- |
+| Eval suite, 120 cases | 120 of 120 pass, 0 safety violations |
+| Deliberate breaks of the agent | 6 of 6 caught by the eval |
+| 500-run replay through the API, queue and worker | 71 s in all; note to first stop p50 2.0 s, p95 3.4 s |
+| Personal data in traces | none found by the masking test; checked live with Langfuse |
+
+The replay also found a real problem: runs that wait at the same time all propose the same earliest slot, so most bookings lose a race and need another approval. That, how it was traced, and what comes next are in the [write-up](docs/write-up.md).
+
+![The dashboard after the replay](docs/images/dashboard-replay.jpg)
 
 ---
 
@@ -186,6 +200,7 @@ Postgres and Redis use these ports so they don't clash with copies you may alrea
 | `npm run evals:gate -- <result.json>` | Compare an eval result with the baseline, as the GitHub Action does |
 | `npm run evals:baseline -- <result.json>` | Make a clean, committed result the new baseline of its provider |
 | `npm run langfuse:up` | Optional: start a local Langfuse at `http://localhost:3100` to look at traces (first start takes a few minutes) |
+| `npm run replay -- --runs 500` | Send 500 synthetic notes through the API, queue and worker with a stand-in model, answer as the coordinator, and report; needs the API running, undoes its FHIR writes |
 | `npm run try:extraction` | Read all 26 notes with a real model and compare with the correct answers; needs `.env` and costs money |
 | `npm run try:slots` | Let a real model choose slots for 6 wishes and check every one; needs `.env` and costs money |
 
@@ -220,7 +235,7 @@ clinicflow/
     postgres/           creates the FHIR server's database
     wait-for-fhir.ts    waits until the FHIR server is ready
     seed-fhir.ts        loads the synthetic clinic
-  docs/                 BRD, PRD, product spec, technical design
+  docs/                 BRD, PRD, product spec, technical design, write-up
   .github/workflows/    eval-gate.yml: tests and evals on every pull request
   docker-compose.yml    lets docker compose run from the root
 ```
@@ -242,6 +257,7 @@ clinicflow/
 | [PRD](docs/PRD.md) | What it must do: user stories, functional and non-functional requirements |
 | [Product spec](docs/product-spec.md) | How it works: workflows, tools, architecture, safety, evals, observability |
 | [Technical design](docs/technical-design.md) | What to build: state machines, schemas, tool contracts, formats |
+| [Write-up](docs/write-up.md) | What was measured, what the evals caught, what the replay found |
 
 ---
 
