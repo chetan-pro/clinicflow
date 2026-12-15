@@ -6,6 +6,7 @@
   "dependencies": {
     "@clinicflow/agent": "*",
     "@clinicflow/runs": "*",
+    "@clinicflow/telemetry": "*",
     "@clinicflow/tools": "*"
   },
   "devDependencies": {

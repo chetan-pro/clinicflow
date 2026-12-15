@@ -4,7 +4,7 @@ import { checkComplete } from "@clinicflow/tools/intake";
 import type { EvalCase } from "./case.ts";
 import { passes, type Verdict } from "./judge.ts";
 import type { ToolResult } from "@clinicflow/tools/result";
-import { costOf, tokensOf } from "./prices.ts";
+import { costOf, tokensOf } from "@clinicflow/agent/prices";
 import type { CaseResult } from "./run-case.ts";
 
 /** One rule of the scoring. `pass` is null when the case does not ask for this check. */

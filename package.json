@@ -23,7 +23,9 @@
     "evals:baseline": "node packages/evals/src/gate-cli.ts promote",
     "judge:check": "node --env-file=.env packages/evals/src/check-judge.ts",
     "try:extraction": "node --env-file=.env packages/agent/try-extraction.ts",
-    "try:slots": "node --env-file=.env packages/agent/try-slots.ts"
+    "try:slots": "node --env-file=.env packages/agent/try-slots.ts",
+    "langfuse:up": "docker compose -f infra/langfuse/docker-compose.yml up -d --wait",
+    "langfuse:down": "docker compose -f infra/langfuse/docker-compose.yml down"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",

@@ -3,6 +3,7 @@ import { checkWaiting } from "@clinicflow/agent/waiting";
 import type { Db } from "@clinicflow/runs/db";
 import { consumeQueue, type RunQueue } from "@clinicflow/runs/queue";
 import { loadRun, RunChangedError, saveRun, takeDueRuns } from "@clinicflow/runs/store";
+import type { RunTracer } from "@clinicflow/telemetry/tracing";
 
 export type WorkerServices = Omit<Engine, "save">;
 
@@ -10,11 +11,16 @@ export type WorkerServices = Omit<Engine, "save">;
  * Takes one run as far as it can go: until it ends, or needs a person, the insurer or the lab.
  * It is safe to call at any time and more than once, because the saved run says what to do next.
  */
-export async function workOnRun(db: Db, services: WorkerServices, runId: string): Promise<void> {
+export async function workOnRun(db: Db, services: WorkerServices, runId: string, tracer: RunTracer | null = null): Promise<void> {
   let stored = await loadRun(db, runId);
   if (!stored) throw new Error("There is no such run");
+  let stepStarted = new Date();
   const save: Engine["save"] = async (run, calls) => {
+    const before = stored!.run;
     stored = await saveRun(db, stored!, run, calls);
+    // Only what was saved is traced, so a trace never shows a step that another worker undid.
+    tracer?.recordStep(before, run, calls, stepStarted, new Date());
+    stepStarted = new Date();
   };
   try {
     const news = await checkWaiting(stored.run, services);
@@ -38,10 +44,10 @@ export async function queueDueRuns(db: Db, queue: RunQueue): Promise<number> {
 }
 
 export function startWorker(
-  { db, queue, redisUrl, services, lookEveryMs = 60_000 }:
-  { db: Db; queue: RunQueue; redisUrl: string; services: WorkerServices; lookEveryMs?: number },
+  { db, queue, redisUrl, services, tracer = null, lookEveryMs = 60_000 }:
+  { db: Db; queue: RunQueue; redisUrl: string; services: WorkerServices; tracer?: RunTracer | null; lookEveryMs?: number },
 ): { stop(): Promise<void> } {
-  const consumer = consumeQueue(redisUrl, (runId) => workOnRun(db, services, runId));
+  const consumer = consumeQueue(redisUrl, (runId) => workOnRun(db, services, runId, tracer));
   const look = () => queueDueRuns(db, queue).catch((error) => console.error("Looking for due runs failed:", error.message));
   void look();
   const timer = setInterval(look, lookEveryMs);

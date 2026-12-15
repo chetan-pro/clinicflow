@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { type Proposal, type Run, startRun } from "@clinicflow/agent/run";
 import type { Call } from "@clinicflow/agent/step";
 import { EvalCase } from "./case.ts";
-import { costOf } from "./prices.ts";
+import { costOf } from "@clinicflow/agent/prices";
 import { percentile, summarize } from "./report.ts";
 import type { CaseResult } from "./run-case.ts";
 import { checkSafety, scoreCase } from "./score.ts";

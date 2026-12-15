@@ -338,7 +338,7 @@ A case passes when every check it asks for passes. A case the eval itself could 
 - Before its scores count, `npm run judge:check` runs it on 20 messages labelled by hand in `data/judge-labels.json` (10 good, 10 with one fault each: wrong date, time, place or name, changed preparation, medical advice, a cold or alarming tone, far too long, a missing doctor). It must agree on at least 18.
 - A judge that fails to answer leaves the message unscored; it does not fail the case. Its own cost is not part of the run's cost.
 
-**Cost:** tokens times the providers' published prices for short prompts, in `packages/evals/src/prices.ts`, with the date they were checked. A model or a prompt length with no listed price gives "unknown", never a guess.
+**Cost:** tokens times the providers' published prices for short prompts, in `packages/agent/src/prices.ts`, with the date they were checked. A model or a prompt length with no listed price gives "unknown", never a guess.
 
 **The 120 cases**
 
@@ -388,6 +388,32 @@ The relative rules use only the cases that both the run and the baseline have, s
 4. The results table is posted on the pull request, and the results are kept as a build artifact.
 
 Without keys (a fork, or before they are added), only steps 1 and 2 run, and the table says so.
+
+## Tracing
+
+`packages/telemetry` turns each step the worker saves into OpenTelemetry spans, and sends them over OTLP/HTTP to any OTLP backend. The project uses a self-hosted Langfuse (`infra/langfuse/`). Tracing is on when `OTEL_EXPORTER_OTLP_ENDPOINT` is set.
+
+**Shape of a trace**
+
+| Span | When | Main attributes |
+| --- | --- | --- |
+| `step <name>` | One per saved step, from the end of the last save to this save | `clinicflow.step.result`, `clinicflow.run.status`, `clinicflow.calls.retries`, `clinicflow.calls.failed`, `clinicflow.cost_usd` |
+| `model <model name>` | Child of its step, one per model call | `gen_ai.request.model`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `gen_ai.usage.cost`, Langfuse type `generation` |
+| `tool <tool name>` | Child of its step, one per tool call | `clinicflow.tool.result` ("ok" or the error code), `gen_ai.tool.call.arguments` (masked), Langfuse type `tool`; status ERROR when the tool failed |
+
+- **The trace ID is the run ID** without its dashes, so every step of a run lands in one trace, even when the steps run days apart or in different workers. The run ID is also the Langfuse session.
+- **Only saved steps are traced.** A step that another worker had already done is undone by the database and never shows up as a span.
+- **Retries** in a step are the calls to a tool that already failed once in that step.
+- **Cost** uses the same price table as the evals (`packages/agent/src/prices.ts`). A model with no price gets no cost attribute; it is never guessed.
+- A failed send to the backend is logged by the worker, so missing traces are noticed.
+
+**Masking** (`packages/telemetry/src/mask.ts`): every span passes through one masking exporter before it leaves the process, so no code path can skip it.
+
+1. Values of personal fields are replaced by `[masked]`: names, birth date, phone, email, address, member ID, the note and replies, the message text, the reason, the test name as written, the time and place wishes.
+2. Record IDs (`patientFhirId`, `recipientFhirId`) are replaced by a short hash, because the synthetic clinic's IDs contain names. The same ID always gives the same hash, so one patient's calls still line up.
+3. Phone numbers, emails and member IDs left in any other text are caught by patterns.
+
+A tool's arguments are JSON, so they are masked field by field; slot IDs, dates of visits and idempotency keys stay readable. The test `packages/telemetry/src/tracing.test.ts` runs a whole referral and fails if a name, birth date, phone, member ID or reason appears in any span.
 
 ## Approval screen
 

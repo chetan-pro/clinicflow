@@ -1,4 +1,4 @@
-import type { Call } from "@clinicflow/agent/step";
+import type { Call } from "./step.ts";
 
 /**
  * US dollars per million tokens, standard tier, for short prompts only. Checked on 15 December 2026 at

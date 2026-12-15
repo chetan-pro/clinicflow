@@ -149,3 +149,18 @@ test("two workers on the same run end with one appointment and one message", asy
   const steps = (await auditLog(db, id)).filter((e) => e.kind === "step").map((e) => e.name);
   assert.equal(new Set(steps).size, steps.length, "no step is in the log twice");
 });
+
+test("with a tracer, the worker traces every step it saved, with the calls of that step", async () => {
+  const { engine } = clinic(order);
+  const traced: { step: string; calls: string[] }[] = [];
+  const tracer = {
+    recordStep: (_before: unknown, after: { history: { event: string }[] }, calls: { name: string }[]) =>
+      void traced.push({ step: after.history.at(-1)!.event, calls: calls.map((c) => c.name) }),
+    shutdown: async () => {},
+  };
+  const { id } = await createRun(db, "note");
+  await workOnRun(db, engine, id, tracer);
+  const { run } = (await loadRun(db, id))!;
+  assert.deepEqual(traced.map((t) => t.step), run.history.map((h) => h.event));
+  assert.deepEqual(traced[0]?.calls, ["extract_referral"]);
+});

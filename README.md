@@ -35,6 +35,7 @@ It is built the way a production agent team would build it: tool calling inside 
   - [x] Message judge from the other provider, with 20 hand-labelled messages to check it against (not yet run)
   - [x] Release gate and GitHub Action (the paid part runs once keys are added to the repository)
 - [ ] Week 4: tracing, dashboard, online evals, 500-run replay, write-up
+  - [x] Tracing: every step the worker saves becomes OpenTelemetry spans, with personal data masked; checked with a local Langfuse
 
 ---
 
@@ -183,10 +184,11 @@ Postgres and Redis use these ports so they don't clash with copies you may alrea
 | `npm run judge:check` | Check the message judge against 20 hand-labelled messages; needs both providers' keys and costs money |
 | `npm run evals:gate -- <result.json>` | Compare an eval result with the baseline, as the GitHub Action does |
 | `npm run evals:baseline -- <result.json>` | Make a clean, committed result the new baseline of its provider |
+| `npm run langfuse:up` | Optional: start a local Langfuse at `http://localhost:3100` to look at traces (first start takes a few minutes) |
 | `npm run try:extraction` | Read all 26 notes with a real model and compare with the correct answers; needs `.env` and costs money |
 | `npm run try:slots` | Let a real model choose slots for 6 wishes and check every one; needs `.env` and costs money |
 
-**Planned:** `docker compose up` will start the whole system, with the Langfuse dashboard at `http://localhost:3001`.
+**Traces:** the worker sends traces when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (see `.env.example` for the local Langfuse values). Without it, tracing is off and the worker says so at start. Sign in to the local Langfuse with `demo@clinicflow.example` / `clinicflow-demo`; these values only work on this computer.
 
 ---
 
@@ -202,8 +204,9 @@ clinicflow/
     worker/             takes runs from the queue and moves them forward
   packages/
     agent/              state machine for both workflows, model adapter, and the parts that use a model
-    evals/              eval runner, scorers and prices
+    evals/              eval runner, scorers, judge and release gate
     runs/               runs, approvals and audit log in Postgres; the queue
+    telemetry/          OpenTelemetry spans for each run, and masking of personal data
     tools/              intake schemas, missing-field check and the 12 tools that need no model
   data/
     catalog/            the 12 tests that can be ordered
@@ -212,6 +215,7 @@ clinicflow/
     referrals/          synthetic notes with their correct answers
   infra/
     docker-compose.yml  Postgres, Redis, the FHIR server and the mock services
+    langfuse/           optional local Langfuse for traces
     postgres/           creates the FHIR server's database
     wait-for-fhir.ts    waits until the FHIR server is ready
     seed-fhir.ts        loads the synthetic clinic
@@ -223,8 +227,6 @@ clinicflow/
 **Planned**
 
 ```
-  packages/
-    telemetry/      OpenTelemetry setup and PII masking
   data/
     synthea/        generated patients
 ```

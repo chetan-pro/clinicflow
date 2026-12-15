@@ -308,7 +308,7 @@ The project succeeds when it gets interviews for LLM agent roles, so every numbe
 **Risks**
 
 - **IP and non-compete:** an IP clause can claim anything built during employment, and GitHub shows every commit's time publicly. Read the signed agreements' IP section first. Use a personal laptop, personal GitHub and personal API keys, with no employer code or data, and commit only outside office hours.
-- **Model cost:** two providers double the cost of every eval run. Run a 15 to 20 case smoke suite on each pull request and the full 120 cases only on the main branch or when a label is added. Cache results for unchanged cases, use a smaller model for extraction, and set a monthly spend cap with both providers.
+- **Model cost:** two providers double the cost of every eval run. Run a 22-case smoke suite (two per category) on each pull request and the full 120 cases only on the main branch or when a label is added. Cache results for unchanged cases, use a smaller model for extraction, and set a monthly spend cap with both providers.
 - **HAPI FHIR setup:** loading Synthea data can take longer than planned. If it takes more than two days, start with a small hand-written FHIR fixture and swap in Synthea later.
 - **Referral notes too clean:** generated notes are tidier than real ones, so the evals look easier than they are. Add typos, missing fields and mixed formats on purpose, and hand-check at least 20 notes.
 - **Leaked API keys:** one committed `.env` file can be found by bots within minutes. Keep `.env` in `.gitignore`, add a `gitleaks` pre-commit hook, and keep the spend caps on.

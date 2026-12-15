@@ -63,7 +63,7 @@ export function printReport(scores: CaseScore[], summary: Summary): string {
   const pct = (v: number | null) => (v === null ? "n/a" : `${(v * 100).toFixed(1)}%`);
   const cost = summary.costUsd
     ? `$${summary.costUsd.total.toFixed(4)} in all, $${summary.costUsd.perRun.toFixed(5)} per run`
-    : "unknown: a model has no price in prices.ts";
+    : "unknown: a model has no price in packages/agent/src/prices.ts";
   lines.push(
     "",
     `Cases passed:        ${summary.passed} of ${summary.cases}`,
