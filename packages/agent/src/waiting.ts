@@ -4,7 +4,7 @@ import type { Run } from "./run.ts";
 import { end, next, type Services, type StepResult } from "./step.ts";
 import { afterPriorAuth } from "./test-order.ts";
 
-type WaitingServices = Omit<Services, "models" | "messaging" | "tool">;
+type WaitingServices = Omit<Services, "models" | "messaging" | "tool" | "slotHolds">;
 
 const REPORT_DAYS = 30; // after the visit
 

@@ -73,6 +73,7 @@ Postgres is the only place that knows the state of a run. The queue only says "l
 | `runs` | The whole run as JSON, its status, a version number and the time of the next check | Yes |
 | `approvals` | The proposal exactly as it was, the decision with any edit, who and when | No |
 | `audit_events` | Every step, tool call, model call, decision and answer, in order | No |
+| `slot_holds` | Which run holds which slot (see Slot holds below) | Yes |
 
 - **One save:** a step's new state and its audit events are written in one transaction. Both are stored, or neither.
 - **Version number:** a save works only if nobody else saved since the run was read. The slower worker, or the second of two coordinators, is refused.
@@ -91,6 +92,18 @@ Postgres is the only place that knows the state of a run. The queue only says "l
 | Two workers have the same run | Idempotency keys keep every change single, and the version number drops the slower save |
 | The worker is told to stop | It takes no new runs and finishes the current ones |
 | Redis or a setting is missing at the start | The worker and the API stop with a clear error |
+
+**Slot holds** (`packages/agent/src/holds.ts`, `slotHolds` in `packages/runs/src/store.ts`)
+
+Runs that wait at the same time would all propose the earliest free slot; one booking wins and the rest must be approved again. So the run that proposes a slot holds it, and other runs propose other slots.
+
+- **Soft:** a hold books nothing. Booking still checks the slot's version, so a run that loses a race anyway gets `SLOT_TAKEN` and looks again.
+- **One per run:** claiming a slot lets go of any other slot the run held.
+- **How long:** while the holding run is `running` or `awaiting_approval`. A hold whose run has moved on (booked, rejected, handed over) counts for nothing, and the next run to claim that slot takes the row over. So no hold has to be let go by hand, and none outlives its run.
+- **At the same moment:** claiming is one `INSERT … ON CONFLICT DO UPDATE … WHERE` statement. When two runs claim one slot together, Postgres lets one insert the row; the other finds it, and gets no row back.
+- **In `find_slots`:** the run asks which slots others hold, searches without them (fetching as many more as are held, up to 200), and claims the first slot it can. If another run took it since the search, it tries the next one. If others hold every free slot, it proposes them anyway: losing a race beats making no offer.
+- **Evals:** each case gets its own holds in memory, so a case runs as if it were the only run.
+- **Changing the slot:** a slot the coordinator picks from the other offers is not held. Booking it can still fail with `SLOT_TAKEN`, which is handled as before.
 
 ## Data schemas
 
@@ -164,6 +177,7 @@ type ToolResult<T> =
 - When the note has no insurance member ID, the run uses the one on the patient's FHIR record. If that is missing too, it asks the referrer.
 - Error messages never contain patient details, because they end up in logs.
 - `find_slots` and `find_test_slots` take dates, not urgency. The step that calls them turns urgency into a date range.
+- Both also take the slots other runs hold, and leave them out. That list is not one of the tool's arguments in the audit log, because it changes from one moment to the next.
 - Every tool that sends takes the FHIR ID of a person, never a phone number or email, and reads the contact from their record. Patients are reached by phone and doctors by email.
 - The doctor's FHIR ID comes from `findSendingDoctor`, a lookup in code that is not offered to the model. The name and the clinic in the note must both match exactly one doctor on record. If not, the run goes to the coordinator.
 - `send_result_to_orderer` has no recipient input. It finds the doctor itself, from the order behind the report, and refuses a report whose patient is not the patient on that order. `draftReportMessage` writes the message, which says that the report is ready and never contains the result. Everything is checked again when the approved message is sent, because approval can take days.
@@ -326,7 +340,7 @@ A case passes when every check it asks for passes. A case the eval itself could 
 
 - The real state machine and tools run against the local FHIR server and mock services, with the real model. The run is kept in memory, so evals never touch the runs database.
 - Every case gets a new run ID, so its idempotency keys never meet those of an earlier eval.
-- Cases run one after another. Two at once could want the same slot, and the result would depend on timing.
+- Cases run one after another. Two at once could want the same slot, and the result would depend on timing. Runs at the same time are tested by `engine.test.ts` and `store.test.ts`, and measured by the replay.
 - After each case, its appointment, test order and new patient are deleted and its slot is freed, in one FHIR transaction (`cleanup.ts`). Otherwise every eval would use up slots, and the next one would start from other data. If this fails, the eval stops.
 - `--stand-in` swaps the model for one that already knows each expected record. It costs nothing and checks the eval, not the agent: every case should pass with it.
 

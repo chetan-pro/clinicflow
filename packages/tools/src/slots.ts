@@ -32,8 +32,9 @@ export type FreeSlot = { slotId: string; start: string; practitioner: string; lo
 export async function findSlots(
   fhir: FhirReader,
   wanted: Window & { specialty: z.infer<typeof Specialty> },
+  skip: ReadonlySet<string> = new Set(),
 ): Promise<ToolResult<FreeSlot[]>> {
-  const search = await searchFreeSlots(fhir, ["specialty", wanted.specialty], wanted, wanted.specialty);
+  const search = await searchFreeSlots(fhir, ["specialty", wanted.specialty], wanted, wanted.specialty, skip);
   if (!search.ok) return search;
   const slots = search.data.map(({ slotId, start, practitioner, location }) => {
     if (!practitioner) throw new Error(`Slot ${slotId} has no doctor on its schedule`);
@@ -48,11 +49,12 @@ export type FreeTestSlot = { slotId: string; start: string; place: string };
 export async function findTestSlots(
   fhir: FhirReader,
   wanted: Window & { testCode: string; homeCollection: boolean },
+  skip: ReadonlySet<string> = new Set(),
 ): Promise<ToolResult<FreeTestSlot[]>> {
   const service = slotServiceFor(wanted.testCode, wanted.homeCollection);
   if (!service.ok) return service;
   const what = wanted.homeCollection ? "home collection" : wanted.testCode;
-  const search = await searchFreeSlots(fhir, ["service-type", service.data], wanted, what);
+  const search = await searchFreeSlots(fhir, ["service-type", service.data], wanted, what, skip);
   if (!search.ok) return search;
   const slots = search.data.map(({ slotId, start, location }) => ({
     slotId,
@@ -70,6 +72,7 @@ async function searchFreeSlots(
   filter: SearchParams[number],
   wanted: Window,
   what: string,
+  skip: ReadonlySet<string>,
 ): Promise<ToolResult<{ slotId: string; start: string; practitioner: string | null; location: string }[]>> {
   // Never offer a time that has already passed. HAPI accepts only one lower limit on start, so send the later one.
   const firstDay = new Date(`${wanted.from}T00:00:00${CLINIC_UTC_OFFSET}`);
@@ -81,7 +84,8 @@ async function searchFreeSlots(
     ["start", `le${wanted.to}T23:59:59${CLINIC_UTC_OFFSET}`],
     ["_sort", "start"],
     // FHIR can not search by time of day, so with `hours` we fetch every slot and choose here.
-    ["_count", String(wanted.hours ? 200 : MAX_SLOTS)],
+    // Slots other runs hold are left out below, so fetch enough to have MAX_SLOTS left.
+    ["_count", String(wanted.hours ? 200 : Math.min(MAX_SLOTS + skip.size, 200))],
     // Bring back the calendar, doctor and place in the same answer.
     ["_include", "Slot:schedule"],
     ["_include:iterate", "Schedule:actor"],
@@ -97,7 +101,10 @@ async function searchFreeSlots(
   const byReference = new Map(resources.map((r) => [`${r.resourceType}/${r.id}`, r]));
   const inHours = ({ start }: { start: string }) =>
     !wanted.hours || (clinicTime(start) >= wanted.hours.from && clinicTime(start) <= wanted.hours.to);
-  const found = resources.filter((r) => r.resourceType === "Slot").filter(inHours).slice(0, MAX_SLOTS);
+  const free = resources.filter((r) => r.resourceType === "Slot").filter(inHours);
+  // When other runs hold every free slot, offer them anyway: booking checks again, and losing a race beats no offer.
+  const unheld = free.filter((slot) => !skip.has(slot.id));
+  const found = (unheld.length ? unheld : free).slice(0, MAX_SLOTS);
   const slots = found.map((slot) => {
     const schedule = byReference.get(slot.schedule.reference);
     const actors =

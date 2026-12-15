@@ -79,6 +79,7 @@ export const steps: Record<Step, StepFunction> = {
 
   async find_slots(run, services) {
     const record = complete(run);
+    const skip = await services.slotHolds.heldByOthers(run.id);
     const remarks = [...run.remarks];
     const { timeWish } = record;
     const place = placeWishIn(record);
@@ -87,7 +88,7 @@ export const steps: Record<Step, StepFunction> = {
     // Only a wish in the doctor's own words needs a model. Without one, the earliest slot is the right one.
     if (timeWish) {
       const search: SlotSearch = ({ atPlaceAskedFor, ...window }) =>
-        findOffers(run, record, services, { ...window, asWished: atPlaceAskedFor });
+        findOffers(run, record, services, { ...window, asWished: atPlaceAskedFor }, skip);
       const chosen = await chooseSlots(services.models.large, { timeWish, place, today: services.now() }, search);
       if (!chosen.ok) return chosen;
       const [first] = chosen.data;
@@ -97,17 +98,17 @@ export const steps: Record<Step, StepFunction> = {
           remarks.push(`This is later than the ${daysAhead(record)} days we search for a visit marked "${record.urgency}"`);
         }
         if (!isAtPlaceAskedFor(record, first)) remarks.push(`The note asks for ${place}, but this one is elsewhere`);
-        return next("propose", { slots: chosen.data, remarks });
+        return next("propose", { slots: await holdFirst(run, chosen.data, services), remarks });
       }
       remarks.push(`No free time was found that fits what the note says: "${timeWish}"`);
     }
 
-    let found = await findOffers(run, record, services, { ...usual, asWished: true });
+    let found = await findOffers(run, record, services, { ...usual, asWished: true }, skip);
     if (!found.ok && !found.error.retryable && place) {
       remarks.push(`The note asks for ${place}, but: ${found.error.message}`);
-      found = await findOffers(run, record, services, { ...usual, asWished: false });
+      found = await findOffers(run, record, services, { ...usual, asWished: false }, skip);
     }
-    return found.ok ? next("propose", { slots: found.data, remarks }) : found;
+    return found.ok ? next("propose", { slots: await holdFirst(run, found.data, services), remarks }) : found;
   },
 
   async propose(run, { models, tool }) {
@@ -208,17 +209,30 @@ async function findOffers(
   record: CompleteIntakeRecord,
   { fhir, tool }: Services,
   { asWished, ...window }: { asWished: boolean; from: string; to: string; hours?: { from: string; to: string } },
+  skip: ReadonlySet<string>,
 ): Promise<ToolResult<Offer[]>> {
   if (record.kind === "test_order") {
     const atHome = asWished && record.homeCollectionRequested;
     const wanted = { testCode: run.test!.testCode, homeCollection: atHome, ...window };
-    const found = await tool("find_test_slots", wanted, () => findTestSlots(fhir, wanted));
+    const found = await tool("find_test_slots", wanted, () => findTestSlots(fhir, wanted, skip));
     return found.ok ? { ok: true, data: found.data.map((slot) => ({ ...slot, practitioner: null, atHome })) } : found;
   }
   const location = asWished ? record.preferredLocation : null;
   const wanted = { specialty: record.specialty, ...window, ...(location && { location }) };
-  const found = await tool("find_slots", wanted, () => findSlots(fhir, wanted));
+  const found = await tool("find_slots", wanted, () => findSlots(fhir, wanted, skip));
   if (!found.ok) return found;
   const offers = found.data.map(({ location: place, ...slot }) => ({ ...slot, place, atHome: false }));
   return { ok: true, data: offers };
+}
+
+/**
+ * Holds the first slot that no other run holds and puts it first, so this run proposes it. Another run may have
+ * taken a slot since the search; then the next one is tried. If every slot is held, they are proposed as they are,
+ * and booking still checks that the slot is free.
+ */
+async function holdFirst(run: Run, offers: Offer[], { slotHolds }: Services): Promise<Offer[]> {
+  for (const offer of offers) {
+    if (await slotHolds.claim(run.id, offer.slotId)) return [offer, ...offers.filter((o) => o !== offer)];
+  }
+  return offers;
 }

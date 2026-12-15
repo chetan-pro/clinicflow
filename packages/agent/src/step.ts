@@ -4,6 +4,7 @@ import type { Service } from "@clinicflow/tools/http";
 import { checkComplete, type CompleteIntakeRecord, type IntakeRecord } from "@clinicflow/tools/intake";
 import type { ToolResult } from "@clinicflow/tools/result";
 import type { ModelSize } from "./config.ts";
+import type { SlotHolds } from "./holds.ts";
 import type { Model } from "./model.ts";
 import { idempotencyKey, type Proposal, type Run, type Step } from "./run.ts";
 
@@ -13,6 +14,8 @@ export type Services = {
   messaging: Service;
   models: Record<ModelSize, Model>;
   now: () => Date;
+  /** Which slots other runs are proposing, so this run proposes another one. */
+  slotHolds: SlotHolds;
   /** Every tool is called through here, so that no call is missing from the audit log. */
   tool: <T>(name: ToolName, args: object, call: () => ToolResult<T> | Promise<ToolResult<T>>) => Promise<ToolResult<T>>;
 };

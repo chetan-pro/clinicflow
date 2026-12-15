@@ -61,9 +61,9 @@ Where the runs stopped:
 | 8 | Waiting for the insurer's prior-approval answer |
 | 4 | Rejected by the coordinator |
 
-![The dashboard after the replay; it covers both replays of that day, 530 runs](images/dashboard-replay.jpg)
+![The dashboard after the first replays, before the fix below; it covers both replays of that day, 530 runs](images/dashboard-replay.jpg)
 
-### Finding 1: runs fight over the same slot
+### Finding 1: runs fight over the same slot (fixed)
 
 **Proven.** In the 500-run replay, `book_appointment` failed 5,525 times with `SLOT_TAKEN`. The audit log of that day's two replays (a first check of 30 runs, then the 500) shows the pattern:
 
@@ -77,7 +77,29 @@ Where the runs stopped:
 
 **Inferred, not measured:** with a real coordinator approving at human speed, fewer runs would race at the same moment. But proposals made within the same minute would still name the same slot.
 
-**Next step:** a soft hold. A run should not propose a slot that another run is already proposing or has had approved. The fix needs its own eval cases with concurrent runs.
+**The fix: a soft hold.** The run that proposes a slot holds it, and other runs propose other slots. The hold books nothing, so booking still checks the slot. A run holds one slot, for as long as it works on it or waits for approval; after that, the hold counts for nothing. Claiming is one Postgres statement, so two runs claiming one slot at the same moment can't both get it. If others hold every free slot, the run proposes them anyway. Details are in the [technical design](technical-design.md#storage-queue-and-worker).
+
+**Tests:**
+- Two runs started together propose different slots, and both are booked.
+- Two claims of one slot at the same moment: Postgres lets only one have it.
+- With the hold turned off, the first test fails.
+
+**The same 500-run replay after the fix:**
+
+| Number | Before | After |
+| --- | --- | --- |
+| `SLOT_TAKEN` | 5,525 | 91 |
+| Tool calls | 22,978 | 3,086 |
+| Coordinator decisions | 5,901 | 467 |
+| Retries per run | 0.23 | 0.018 |
+| Wall time | 71 s | 8 s |
+| Note to first stop, p50 and p95 | 2.0 s and 3.4 s | 2.3 s and 4.3 s |
+| `find_slots` step, p50 and p95 | 11 ms and 27 ms | 18 ms and 63 ms |
+| Where the runs stopped | as in the table above | the same count in every row |
+
+**Why 91 are left (proven):** the synthetic clinic has 60 free lab slots. The replay booked exactly 60 lab tests, and 27 more found none and went to a person, as before. Near the end, other runs held every free lab slot, so runs proposed held slots, as designed, and some lost. That is a full calendar, not the race.
+
+**The slower search (inferred, not measured apart):** each search now makes two extra Postgres queries, and asks FHIR for up to 200 slots instead of 5. That costs a few milliseconds per search. It would matter with many more waiting runs; asking FHIR for the next page only when held slots fill the first one would fix it.
 
 ### Finding 2: the same new patient sent twice at once
 
@@ -96,6 +118,5 @@ Every step the worker saves becomes OpenTelemetry spans: one trace per run, with
 ## What comes next
 
 1. Real-model runs on both providers: `npm run evals`, then `npm run judge:check`, then the first baseline.
-2. The slot soft hold (finding 1), with concurrent eval cases.
-3. Alerts that count only faults (finding 3).
-4. A hand check of the 90 helper-drafted cases.
+2. Alerts that count only faults (finding 3).
+3. A hand check of the 90 helper-drafted cases.

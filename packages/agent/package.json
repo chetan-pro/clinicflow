@@ -10,6 +10,7 @@
     "./draft": "./src/draft.ts",
     "./engine": "./src/engine.ts",
     "./extract": "./src/extract.ts",
+    "./holds": "./src/holds.ts",
     "./model": "./src/model.ts",
     "./prices": "./src/prices.ts",
     "./run": "./src/run.ts",

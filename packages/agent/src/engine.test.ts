@@ -201,3 +201,16 @@ test("the idempotency key does not depend on the order of the details", () => {
   assert.notEqual(idempotencyKey(run, "book", { slotId: "s2", patient: { a: 1, b: 2 } }), key);
   assert.notEqual(idempotencyKey(startRun("r2", "note"), "book", { slotId: "s1", patient: { a: 1, b: 2 } }), key);
 });
+
+test("two runs waiting at the same time propose different slots, and both are booked", async () => {
+  const { engine, appointments } = clinic(referral());
+  const [first, second] = await Promise.all([
+    continueRun(startRun("r1", "note"), engine),
+    continueRun(startRun("r2", "note"), engine),
+  ]);
+  assert.notEqual(booking(first).slot.slotId, booking(second).slot.slotId);
+  const ends = await Promise.all([first, second].map((run) => continueRun(decided(run, { action: "approve" }), engine)));
+  assert.deepEqual(ends.map((run) => run.status), ["done", "done"]);
+  assert.ok(ends.every((run) => !steps(run).includes("book:SLOT_TAKEN")));
+  assert.equal(appointments.length, 2);
+});

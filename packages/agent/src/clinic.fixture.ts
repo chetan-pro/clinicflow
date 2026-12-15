@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after } from "node:test";
 import type { Engine } from "@clinicflow/agent/engine";
+import { memoryHolds } from "@clinicflow/agent/holds";
 import type { Answer, Model } from "@clinicflow/agent/model";
 import { decide, type Decision, type Run } from "@clinicflow/agent/run";
 import type { FhirClient } from "@clinicflow/tools/fhir";
@@ -124,6 +125,7 @@ export function clinic(record: IntakeRecord, patients: any[] = [asha]) {
     payer: { baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}` },
     messaging: { baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}` },
     connectModel: () => model,
+    slotHolds: memoryHolds(),
     save: async (run) => void saved.push(JSON.stringify(run)),
     logError: (_id, error) => errors.push(error),
     wait: async (ms) => waits.push(ms),

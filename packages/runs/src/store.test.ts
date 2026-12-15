@@ -5,7 +5,8 @@ import { PGlite } from "@electric-sql/pglite";
 import { closeRun, type Run } from "@clinicflow/agent/run";
 import type { Call } from "@clinicflow/agent/step";
 import {
-  auditLog, changeRun, createRun, createTables, decideRun, IdTakenError, listRuns, loadRun, RunChangedError, saveRun, takeDueRuns,
+  auditLog, changeRun, createRun, createTables, decideRun, IdTakenError, listRuns, loadRun, RunChangedError, saveRun, slotHolds,
+  takeDueRuns,
 } from "./store.ts";
 
 // PGlite is Postgres running inside this process, so the real SQL is tested without Docker.
@@ -143,4 +144,24 @@ test("only runs that are due are taken, once, and never one that waits for a per
   const { rows } = await db.query<any>("SELECT id, next_check_at FROM runs WHERE id = ANY($1)", [[waiting.run.id, fresh.run.id]]);
   assert.equal(rows.find((r) => r.id === waiting.run.id).next_check_at, null);
   assert.ok(rows.find((r) => r.id === fresh.run.id).next_check_at > new Date());
+});
+
+test("a slot is held by one run at a time, for as long as that run works on it or waits for approval", async () => {
+  const holds = slotHolds(db);
+  const [a, b] = [await newRun(), await newRun()];
+  // Both claim at the same moment: Postgres lets only one of them have it.
+  const won = await Promise.all([holds.claim(a.run.id, "slot-1"), holds.claim(b.run.id, "slot-1")]);
+  assert.deepEqual(won.toSorted(), [false, true]);
+  const [holder, other] = won[0] ? [a, b] : [b, a];
+  assert.deepEqual([...(await holds.heldByOthers(other.run.id))], ["slot-1"]);
+  assert.deepEqual([...(await holds.heldByOthers(holder.run.id))], []);
+
+  // A run holds one slot: claiming another lets go of the first.
+  assert.equal(await holds.claim(holder.run.id, "slot-2"), true);
+  assert.equal(await holds.claim(other.run.id, "slot-1"), true);
+
+  // Once the holder has moved on, its slot is free to take.
+  assert.equal(await holds.claim(other.run.id, "slot-2"), false);
+  await saveRun(db, holder, { ...holder.run, status: "done" });
+  assert.equal(await holds.claim(other.run.id, "slot-2"), true);
 });

@@ -38,6 +38,7 @@ It is built the way a production agent team would build it: tool calling inside 
   - [x] Tracing: every step the worker saves becomes OpenTelemetry spans, with personal data masked; checked with a local Langfuse
   - [x] Dashboard at `/dashboard`, from the audit log, with alerts; online eval of a 10% sample of sent messages (needs the judge's key)
   - [x] 500-run replay through the API, queue and worker with a stand-in model, and the [write-up](docs/write-up.md)
+  - [x] Soft hold on proposed slots, after the replay showed runs racing for the same one
 
 ---
 
@@ -127,12 +128,12 @@ The case format, scoring, judge and gate rules are in [docs/technical-design.md]
 | --- | --- |
 | Eval suite, 120 cases | 120 of 120 pass, 0 safety violations |
 | Deliberate breaks of the agent | 6 of 6 caught by the eval |
-| 500-run replay through the API, queue and worker | 71 s in all; note to first stop p50 2.0 s, p95 3.4 s |
+| 500-run replay through the API, queue and worker, with the slot hold | 8 s in all; note to first stop p50 2.3 s, p95 4.3 s |
 | Personal data in traces | none found by the masking test; checked live with Langfuse |
 
-The replay also found a real problem: runs that wait at the same time all propose the same earliest slot, so most bookings lose a race and need another approval. That, how it was traced, and what comes next are in the [write-up](docs/write-up.md).
+The replay also found a real problem: runs that wait at the same time all proposed the same earliest slot, so most bookings lost a race and needed another approval. A soft hold on proposed slots fixed it. In the same replay, failed bookings went from 5,525 to 91 and coordinator decisions from 5,901 to 467. The cause, the fix and what is left are in the [write-up](docs/write-up.md).
 
-![The dashboard after the replay](docs/images/dashboard-replay.jpg)
+![The dashboard after the first replay, before the slot fix](docs/images/dashboard-replay.jpg)
 
 ---
 

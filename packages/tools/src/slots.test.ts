@@ -79,3 +79,17 @@ test("can keep only the slots at some hours, in clinic time whatever offset the 
   const none = await findSlots(fhir, { ...wanted, hours: { from: "18:00", to: "20:00" } });
   assert.match(none.ok ? "" : none.error.message, /between 18:00 and 20:00/);
 });
+
+test("leaves out the slots other runs hold, and asks for more so enough are left", async () => {
+  const at = (id: string, start: string) => ({ ...answer[0], id, start });
+  const data = [at("s1", "2030-01-07T09:00:00+05:30"), at("s2", "2030-01-07T09:30:00+05:30"), ...answer.slice(1)];
+  const wanted = { specialty: "cardiology" as const, from: "2030-01-07", to: "2030-01-08" };
+  const { fhir, valuesOf } = fakeFhir(data);
+  const found = await findSlots(fhir, wanted, new Set(["s1"]));
+  assert.deepEqual(found.ok && found.data.map((s) => s.slotId), ["s2"]);
+  assert.deepEqual(valuesOf("_count"), ["6"]);
+
+  // When every free slot is held, they are offered anyway: booking checks again.
+  const all = await findSlots(fakeFhir(data).fhir, wanted, new Set(["s1", "s2"]));
+  assert.deepEqual(all.ok && all.data.map((s) => s.slotId), ["s1", "s2"]);
+});

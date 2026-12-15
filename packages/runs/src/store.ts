@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { decide, type Run, startRun, type Status } from "@clinicflow/agent/run";
+import type { SlotHolds } from "@clinicflow/agent/holds";
 import type { Call } from "@clinicflow/agent/step";
 import type { ToolResult } from "@clinicflow/tools/result";
 import type { Db, Queries } from "./db.ts";
@@ -56,6 +57,14 @@ export async function createTables(db: Db): Promise<void> {
         details jsonb
       )`);
     await tx.query("CREATE INDEX IF NOT EXISTS audit_events_of_run ON audit_events (run_id, id)");
+    // One row per slot. A row whose run has moved on is a hold no longer: the next run to claim the slot takes it over.
+    await tx.query(`
+      CREATE TABLE IF NOT EXISTS slot_holds (
+        slot_id text PRIMARY KEY,
+        run_id  uuid NOT NULL REFERENCES runs,
+        held_at timestamptz NOT NULL
+      )`);
+    await tx.query("CREATE INDEX IF NOT EXISTS slot_holds_of_run ON slot_holds (run_id)");
     await tx.query(`
       CREATE OR REPLACE FUNCTION refuse_change() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN
@@ -222,3 +231,35 @@ const refuse = (code: string, message: string): ToolResult<never> => ({
   ok: false,
   error: { code, retryable: false, message },
 });
+
+// A run holds its slot while it works on it or waits for the coordinator to approve it.
+const HOLDING = "('running', 'awaiting_approval')";
+
+/**
+ * Soft holds on slots, kept in Postgres so that every worker sees them. Claiming is one statement: when two runs claim
+ * the same slot at the same moment, Postgres lets one insert the row, and the other finds it and gets nothing back.
+ */
+export function slotHolds(db: Db): SlotHolds {
+  return {
+    async heldByOthers(runId) {
+      const { rows } = await db.query(
+        `SELECT h.slot_id FROM slot_holds h JOIN runs r ON r.id = h.run_id
+         WHERE h.run_id <> $1 AND r.status IN ${HOLDING}`,
+        [runId],
+      );
+      return new Set((rows as { slot_id: string }[]).map((r) => r.slot_id));
+    },
+    async claim(runId, slotId) {
+      const { rows } = await db.query(
+        `WITH let_go AS (DELETE FROM slot_holds WHERE run_id = $2 AND slot_id <> $1)
+         INSERT INTO slot_holds (slot_id, run_id, held_at) VALUES ($1, $2, now())
+         ON CONFLICT (slot_id) DO UPDATE SET run_id = EXCLUDED.run_id, held_at = EXCLUDED.held_at
+         WHERE slot_holds.run_id = EXCLUDED.run_id
+            OR NOT EXISTS (SELECT 1 FROM runs r WHERE r.id = slot_holds.run_id AND r.status IN ${HOLDING})
+         RETURNING slot_id`,
+        [slotId, runId],
+      );
+      return rows.length === 1;
+    },
+  };
+}

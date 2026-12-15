@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { continueRun, type Engine } from "@clinicflow/agent/engine";
+import { memoryHolds } from "@clinicflow/agent/holds";
 import { addReply, decide, type Decision, type Proposal, type Run, startRun } from "@clinicflow/agent/run";
 import type { Call } from "@clinicflow/agent/step";
 import type { Approvals, EvalCase } from "./case.ts";
 
 /** Everything a run needs except saving: an eval keeps the run in memory, so it never touches the runs database. */
-export type CaseServices = Omit<Engine, "save">;
+/** Each case gets its own slot holds, so a case runs as if it were the only run. */
+export type CaseServices = Omit<Engine, "save" | "slotHolds">;
 
 export type CaseResult = {
   caseId: string;
@@ -26,7 +28,7 @@ const MAX_TURNS = 10;
 export async function runCase(evalCase: EvalCase, services: CaseServices, id: string = randomUUID()): Promise<CaseResult> {
   const calls: Call[] = [];
   const approvals: CaseResult["approvals"] = [];
-  const engine: Engine = { ...services, save: async (_run, stepCalls) => void calls.push(...stepCalls) };
+  const engine: Engine = { ...services, slotHolds: memoryHolds(), save: async (_run, stepCalls) => void calls.push(...stepCalls) };
   const coordinator = simulatedCoordinator(evalCase.approvals);
   const replies = [...evalCase.input.replies];
   const started = performance.now();

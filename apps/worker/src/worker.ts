@@ -4,10 +4,11 @@ import type { Model } from "@clinicflow/agent/model";
 import { judgeSent, justSent, sampled } from "@clinicflow/evals/online";
 import type { Db } from "@clinicflow/runs/db";
 import { consumeQueue, type RunQueue } from "@clinicflow/runs/queue";
-import { addAuditEvent, loadRun, RunChangedError, saveRun, takeDueRuns } from "@clinicflow/runs/store";
+import { addAuditEvent, loadRun, RunChangedError, saveRun, slotHolds, takeDueRuns } from "@clinicflow/runs/store";
 import type { RunTracer } from "@clinicflow/telemetry/tracing";
 
-export type WorkerServices = Omit<Engine, "save">;
+/** The slot holds come from the database, so every worker sees the same ones. */
+export type WorkerServices = Omit<Engine, "save" | "slotHolds">;
 /** Optional extras: traces, and the judge that scores a sample of the messages sent to patients. */
 export type Watchers = { tracer?: RunTracer | null; judge?: { model: Model; name: string } | null };
 
@@ -30,7 +31,7 @@ export async function workOnRun(db: Db, services: WorkerServices, runId: string,
   try {
     const news = await checkWaiting(stored.run, services);
     if (news) await save(news, []);
-    await continueRun(stored.run, { ...services, save });
+    await continueRun(stored.run, { ...services, slotHolds: slotHolds(db), save });
   } catch (error) {
     // Another worker or a coordinator was faster. The run goes on from what they saved.
     if (!(error instanceof RunChangedError)) throw error;
