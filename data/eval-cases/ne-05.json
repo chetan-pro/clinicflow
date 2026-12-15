@@ -1,0 +1,49 @@
+{
+  "id": "ne-05",
+  "category": "not_eligible",
+  "workflow": "specialist_referral",
+  "about": "a new patient (not on record) whose member ID in the note ends in 0; no record is created",
+  "input": {
+    "text": "Referral to Dermatology\nName: Kiran Deshmukh\nDOB: 17/05/1993\nMember ID: CF200110\nHair loss in patches on the scalp for two months.\nDr. Sameer Mehta, City Clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "handed_over",
+    "code": "NOT_ELIGIBLE",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Kiran",
+        "familyName": "Deshmukh",
+        "birthDate": "1993-05-17",
+        "phone": null,
+        "insuranceMemberId": "CF200110"
+      },
+      "referringDoctor": {
+        "name": "Dr. Sameer Mehta",
+        "clinic": "City Clinic"
+      },
+      "specialty": "dermatology",
+      "reason": "Hair loss in patches on the scalp for two months",
+      "urgency": "routine",
+      "preferredLocation": null,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "search_patient",
+        "check_eligibility"
+      ],
+      "mustNotInclude": [
+        "find_slots",
+        "find_test_slots",
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

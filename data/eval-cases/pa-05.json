@@ -1,0 +1,48 @@
+{
+  "id": "pa-05",
+  "category": "prior_auth",
+  "workflow": "test_order",
+  "about": "a head CT for a patient on record whose member ID ends in 8, so the insurer denies it",
+  "input": {
+    "text": "Deepa Menon (25-04-1979) - Head CT Scan please, headaches waking her at night for 2 weeks. Member CF100028.\n- Dr. Vijay Rane, Rane Nursing Home"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "handed_over",
+    "code": "PRIOR_AUTH_DENIED",
+    "extracted": {
+      "kind": "test_order",
+      "patient": {
+        "givenName": "Deepa",
+        "familyName": "Menon",
+        "birthDate": "1979-04-25",
+        "phone": null,
+        "insuranceMemberId": "CF100028"
+      },
+      "orderingDoctor": {
+        "name": "Dr. Vijay Rane",
+        "clinic": "Rane Nursing Home"
+      },
+      "testNameAsWritten": "Head CT Scan",
+      "urgency": "routine",
+      "homeCollectionRequested": false,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "lookup_test",
+        "check_eligibility",
+        "check_prior_auth"
+      ],
+      "mustNotInclude": [
+        "find_test_slots",
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

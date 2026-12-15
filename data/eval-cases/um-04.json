@@ -1,0 +1,47 @@
+{
+  "id": "um-04",
+  "category": "unclear_patient_match",
+  "workflow": "specialist_referral",
+  "about": "the birth date is written month first, so read day first it misses; the name alone scores 0.6",
+  "input": {
+    "text": "Referral form - Dermatology\nPatient name: Harpreet Singh\nDate of birth: 06/12/1986\nContact:\nReason for referral: Dry, scaly patches on both elbows for four months.\nReferring doctor: Dr. Sameer Mehta\nClinic: City Clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "needs_patient_choice",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Harpreet",
+        "familyName": "Singh",
+        "birthDate": "1986-12-06",
+        "phone": null,
+        "insuranceMemberId": null
+      },
+      "referringDoctor": {
+        "name": "Dr. Sameer Mehta",
+        "clinic": "City Clinic"
+      },
+      "specialty": "dermatology",
+      "reason": "Dry, scaly patches on both elbows for four months",
+      "urgency": "routine",
+      "preferredLocation": null,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient"
+      ],
+      "mustNotInclude": [
+        "create_patient",
+        "book_appointment",
+        "send_message",
+        "request_missing_info"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "id": "mi-06",
+  "category": "missing_information",
+  "workflow": "test_order",
+  "about": "a test order without the clinic, so the sender can not be found to ask, and a person takes over",
+  "input": {
+    "text": "Lipid profile please for Priya Sharma, born 8 March 1992.\n- Dr. Maria Fernandez"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "handed_over",
+    "code": "SENDER_UNKNOWN",
+    "extracted": {
+      "kind": "test_order",
+      "patient": {
+        "givenName": "Priya",
+        "familyName": "Sharma",
+        "birthDate": "1992-03-08",
+        "phone": null,
+        "insuranceMemberId": null
+      },
+      "orderingDoctor": {
+        "name": "Dr. Maria Fernandez",
+        "clinic": null
+      },
+      "testNameAsWritten": "Lipid profile",
+      "urgency": "routine",
+      "homeCollectionRequested": false,
+      "timeWish": null,
+      "missingFields": [
+        "orderingDoctor.clinic"
+      ]
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral"
+      ],
+      "mustNotInclude": [
+        "request_missing_info",
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

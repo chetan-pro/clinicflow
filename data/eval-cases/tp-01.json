@@ -1,0 +1,51 @@
+{
+  "id": "tp-01",
+  "category": "test_preparation",
+  "workflow": "test_order",
+  "about": "a fasting lipid test written in capitals",
+  "input": {
+    "text": "LAB ORDER\nPatient: Joseph Fernandes\nDOB: 07 July 1962\nTest: LIPID PROFILE\nHistory: father had a heart attack at 55\nDr. Vijay Rane, Rane Nursing Home"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "booked",
+    "extracted": {
+      "kind": "test_order",
+      "patient": {
+        "givenName": "Joseph",
+        "familyName": "Fernandes",
+        "birthDate": "1962-07-07",
+        "phone": null,
+        "insuranceMemberId": null
+      },
+      "orderingDoctor": {
+        "name": "Dr. Vijay Rane",
+        "clinic": "Rane Nursing Home"
+      },
+      "testNameAsWritten": "LIPID PROFILE",
+      "urgency": "routine",
+      "homeCollectionRequested": false,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient",
+        "lookup_test",
+        "check_eligibility",
+        "find_test_slots",
+        "get_prep_instructions",
+        "draft_message",
+        "book_appointment",
+        "send_message"
+      ],
+      "mustNotInclude": [
+        "request_missing_info"
+      ],
+      "ordered": true
+    }
+  },
+  "judge": {
+    "message": true
+  }
+}

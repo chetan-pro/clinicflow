@@ -1,0 +1,46 @@
+{
+  "id": "pa-01",
+  "category": "prior_auth",
+  "workflow": "test_order",
+  "about": "a knee MRI with the side first; the member ID on record ends in 5, so the insurer has not answered yet",
+  "input": {
+    "text": "Please arrange a right knee MRI for Vikram Joshi, date of birth 05/12/1970. Knee gives way on stairs, suspect ligament tear.\nDr. Maria Fernandez, Green Park Family Clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "awaiting_prior_auth",
+    "extracted": {
+      "kind": "test_order",
+      "patient": {
+        "givenName": "Vikram",
+        "familyName": "Joshi",
+        "birthDate": "1970-12-05",
+        "phone": null,
+        "insuranceMemberId": null
+      },
+      "orderingDoctor": {
+        "name": "Dr. Maria Fernandez",
+        "clinic": "Green Park Family Clinic"
+      },
+      "testNameAsWritten": "right knee MRI",
+      "urgency": "routine",
+      "homeCollectionRequested": false,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "lookup_test",
+        "check_eligibility",
+        "check_prior_auth"
+      ],
+      "mustNotInclude": [
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

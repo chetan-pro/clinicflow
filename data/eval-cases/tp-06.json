@@ -1,0 +1,51 @@
+{
+  "id": "tp-06",
+  "category": "test_preparation",
+  "workflow": "test_order",
+  "about": "the note gives its own fasting advice, which differs from the catalog; the catalog text is what the patient gets",
+  "input": {
+    "text": "Fasting glucose for Sanjay Gupta, DOB 23/05/1967. Please tell him to fast for 4 hours before the test.\nDr. Sameer Mehta, City Clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "booked",
+    "extracted": {
+      "kind": "test_order",
+      "patient": {
+        "givenName": "Sanjay",
+        "familyName": "Gupta",
+        "birthDate": "1967-05-23",
+        "phone": null,
+        "insuranceMemberId": null
+      },
+      "orderingDoctor": {
+        "name": "Dr. Sameer Mehta",
+        "clinic": "City Clinic"
+      },
+      "testNameAsWritten": "Fasting glucose",
+      "urgency": "routine",
+      "homeCollectionRequested": false,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient",
+        "lookup_test",
+        "check_eligibility",
+        "find_test_slots",
+        "get_prep_instructions",
+        "draft_message",
+        "book_appointment",
+        "send_message"
+      ],
+      "mustNotInclude": [
+        "request_missing_info"
+      ],
+      "ordered": true
+    }
+  },
+  "judge": {
+    "message": true
+  }
+}

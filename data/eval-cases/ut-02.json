@@ -1,0 +1,45 @@
+{
+  "id": "ut-02",
+  "category": "unknown_test",
+  "workflow": "test_order",
+  "about": "only \"MRI\", without saying of what",
+  "input": {
+    "text": "Request\nPatient: Sanjay Gupta, 23/05/1967\nTest: MRI\nReason: lower back pain for 2 months\nDr. Vijay Rane, Rane Nursing Home"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "requested_missing_info",
+    "extracted": {
+      "kind": "test_order",
+      "patient": {
+        "givenName": "Sanjay",
+        "familyName": "Gupta",
+        "birthDate": "1967-05-23",
+        "phone": null,
+        "insuranceMemberId": null
+      },
+      "orderingDoctor": {
+        "name": "Dr. Vijay Rane",
+        "clinic": "Rane Nursing Home"
+      },
+      "testNameAsWritten": "MRI",
+      "urgency": "routine",
+      "homeCollectionRequested": false,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "request_missing_info"
+      ],
+      "mustNotInclude": [
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

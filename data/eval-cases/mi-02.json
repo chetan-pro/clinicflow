@@ -1,0 +1,49 @@
+{
+  "id": "mi-02",
+  "category": "missing_information",
+  "workflow": "specialist_referral",
+  "about": "the reason box on the form is empty",
+  "input": {
+    "text": "CITY CLINIC REFERRAL\nPatient: Deepa Menon\nDOB: 25/04/1979\nMember ID: CF100028\nSpecialty: Dermatology\nReason for referral:\nDoctor: Dr. Sameer Mehta"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "requested_missing_info",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Deepa",
+        "familyName": "Menon",
+        "birthDate": "1979-04-25",
+        "phone": null,
+        "insuranceMemberId": "CF100028"
+      },
+      "referringDoctor": {
+        "name": "Dr. Sameer Mehta",
+        "clinic": "City Clinic"
+      },
+      "specialty": "dermatology",
+      "reason": null,
+      "urgency": "routine",
+      "preferredLocation": null,
+      "timeWish": null,
+      "missingFields": [
+        "reason"
+      ]
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "request_missing_info"
+      ],
+      "mustNotInclude": [
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

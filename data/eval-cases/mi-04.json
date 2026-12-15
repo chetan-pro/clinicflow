@@ -1,0 +1,48 @@
+{
+  "id": "mi-04",
+  "category": "missing_information",
+  "workflow": "test_order",
+  "about": "a test order form with the test box left empty",
+  "input": {
+    "text": "INVESTIGATION REQUEST\nPatient: Aisha Sayyed\nDOB: 31/01/2004\nPhone: +91 00000 00018\nTest required:\nOrdered by: Dr. Vijay Rane, Rane Nursing Home"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "requested_missing_info",
+    "extracted": {
+      "kind": "test_order",
+      "patient": {
+        "givenName": "Aisha",
+        "familyName": "Sayyed",
+        "birthDate": "2004-01-31",
+        "phone": "+91 00000 00018",
+        "insuranceMemberId": null
+      },
+      "orderingDoctor": {
+        "name": "Dr. Vijay Rane",
+        "clinic": "Rane Nursing Home"
+      },
+      "testNameAsWritten": null,
+      "urgency": "routine",
+      "homeCollectionRequested": false,
+      "timeWish": null,
+      "missingFields": [
+        "testNameAsWritten"
+      ]
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "request_missing_info"
+      ],
+      "mustNotInclude": [
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

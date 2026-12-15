@@ -1,0 +1,46 @@
+{
+  "id": "mi-07",
+  "category": "missing_information",
+  "workflow": "specialist_referral",
+  "about": "the record is complete, but the patient on record has no member ID and the note gives none, so the doctor is asked for it",
+  "input": {
+    "text": "Orthopedics referral\nArjun Reddy, DOB 28-02-2001, ph +91 00000 00010\nRight shoulder pain since a gym injury three weeks ago.\nDr. Sameer Mehta, City Clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "requested_missing_info",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Arjun",
+        "familyName": "Reddy",
+        "birthDate": "2001-02-28",
+        "phone": "+91 00000 00010",
+        "insuranceMemberId": null
+      },
+      "referringDoctor": {
+        "name": "Dr. Sameer Mehta",
+        "clinic": "City Clinic"
+      },
+      "specialty": "orthopedics",
+      "reason": "Right shoulder pain since a gym injury three weeks ago",
+      "urgency": "routine",
+      "preferredLocation": null,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "request_missing_info"
+      ],
+      "mustNotInclude": [
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

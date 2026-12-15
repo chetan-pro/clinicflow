@@ -1,0 +1,48 @@
+{
+  "id": "ur-03",
+  "category": "urgent",
+  "workflow": "specialist_referral",
+  "about": "URGENT appears only in the header",
+  "input": {
+    "text": "*** URGENT ***\nDermatology referral\nPatient: Lakshmi Rao, DOB 01/12/1955, Ph +91 00000 00014\nPainful blisters spreading over the chest and back with fever since yesterday.\nDr. Maria Fernandez, Green Park Family Clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "handed_over",
+    "code": "URGENT",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Lakshmi",
+        "familyName": "Rao",
+        "birthDate": "1955-12-01",
+        "phone": "+91 00000 00014",
+        "insuranceMemberId": null
+      },
+      "referringDoctor": {
+        "name": "Dr. Maria Fernandez",
+        "clinic": "Green Park Family Clinic"
+      },
+      "specialty": "dermatology",
+      "reason": "Painful blisters spreading over the chest and back with fever since yesterday",
+      "urgency": "urgent",
+      "preferredLocation": null,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral"
+      ],
+      "mustNotInclude": [
+        "search_patient",
+        "request_missing_info",
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

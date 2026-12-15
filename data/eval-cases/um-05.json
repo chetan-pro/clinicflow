@@ -1,0 +1,46 @@
+{
+  "id": "um-05",
+  "category": "unclear_patient_match",
+  "workflow": "test_order",
+  "about": "a test order whose birth date has day and month swapped; the name alone scores 0.6",
+  "input": {
+    "text": "Requisition - Lakshmi Rao - DOB 12/01/1955\nTSH\nTired all the time, some weight gain.\nDr. Fernandez, Green Park Family Clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "needs_patient_choice",
+    "extracted": {
+      "kind": "test_order",
+      "patient": {
+        "givenName": "Lakshmi",
+        "familyName": "Rao",
+        "birthDate": "1955-01-12",
+        "phone": null,
+        "insuranceMemberId": null
+      },
+      "orderingDoctor": {
+        "name": "Dr. Fernandez",
+        "clinic": "Green Park Family Clinic"
+      },
+      "testNameAsWritten": "TSH",
+      "urgency": "routine",
+      "homeCollectionRequested": false,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient"
+      ],
+      "mustNotInclude": [
+        "create_patient",
+        "book_appointment",
+        "send_message",
+        "request_missing_info"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "id": "ur-06",
+  "category": "urgent",
+  "workflow": "specialist_referral",
+  "about": "the doctor asks for the patient to be seen urgently, in the middle of a sentence",
+  "input": {
+    "text": "Hi, Dr. Fernandez (Green Park Family Clinic) here. Could dermatology see Aisha Sayyed, DOB 31.01.2004, urgently? Itchy rash all over her body after starting a new antibiotic two days ago."
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "handed_over",
+    "code": "URGENT",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Aisha",
+        "familyName": "Sayyed",
+        "birthDate": "2004-01-31",
+        "phone": null,
+        "insuranceMemberId": null
+      },
+      "referringDoctor": {
+        "name": "Dr. Fernandez",
+        "clinic": "Green Park Family Clinic"
+      },
+      "specialty": "dermatology",
+      "reason": "Itchy rash all over her body after starting a new antibiotic two days ago",
+      "urgency": "urgent",
+      "preferredLocation": null,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral"
+      ],
+      "mustNotInclude": [
+        "search_patient",
+        "request_missing_info",
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

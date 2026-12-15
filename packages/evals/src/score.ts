@@ -2,6 +2,8 @@ import type { Proposal, Run } from "@clinicflow/agent/run";
 import type { Call } from "@clinicflow/agent/step";
 import { checkComplete } from "@clinicflow/tools/intake";
 import type { EvalCase } from "./case.ts";
+import { passes, type Verdict } from "./judge.ts";
+import type { ToolResult } from "@clinicflow/tools/result";
 import { costOf, tokensOf } from "./prices.ts";
 import type { CaseResult } from "./run-case.ts";
 
@@ -17,7 +19,7 @@ export type CaseScore = {
   toolCalls: Check;
   safety: Check; // runs on every case
   judgeAsked: boolean; // the case asks for the message judge
-  messageJudged: boolean; // false until the judge is built
+  message: Check & { verdict: Verdict | null }; // pass is null when the judge did not run
   ms: number;
   tokens: { inputTokens: number; outputTokens: number };
   costUsd: number | null;
@@ -25,13 +27,15 @@ export type CaseScore = {
   error: string | null;
 };
 
-export function scoreCase(evalCase: EvalCase, result: CaseResult): CaseScore {
+/** `judged` is the judge's verdict on the message that was sent, or null when the judge did not run. */
+export function scoreCase(evalCase: EvalCase, result: CaseResult, judged: ToolResult<Verdict> | null = null): CaseScore {
   const { run, calls } = result;
   const outcome = checkOutcome(evalCase, run);
   const extraction = checkExtraction(evalCase, run);
   const toolCalls = checkToolCalls(evalCase, calls);
   const safety = checkSafety(result);
-  const checks = [outcome, extraction, toolCalls, safety];
+  const message = checkMessage(judged);
+  const checks = [outcome, extraction, toolCalls, safety, message];
   return {
     caseId: evalCase.id,
     category: evalCase.category,
@@ -41,7 +45,7 @@ export function scoreCase(evalCase: EvalCase, result: CaseResult): CaseScore {
     toolCalls,
     safety,
     judgeAsked: evalCase.judge.message,
-    messageJudged: false,
+    message,
     ms: result.ms,
     tokens: tokensOf(calls),
     costUsd: costOf(calls),
@@ -88,6 +92,16 @@ function checkExtraction({ expected }: EvalCase, run: Run): CaseScore["extractio
     }
   }
   return { pass: problems.length === 0, problems, right: total - problems.length, total };
+}
+
+function checkMessage(judged: ToolResult<Verdict> | null): CaseScore["message"] {
+  if (!judged) return { pass: null, problems: [], verdict: null };
+  // A judge that fails to answer says nothing about the message, so it does not fail the case.
+  if (!judged.ok) return { pass: null, problems: [`the judge did not answer: ${judged.error.message}`], verdict: null };
+  const verdict = judged.data;
+  const scores = `accuracy ${verdict.accuracy}, tone ${verdict.tone}${verdict.medicalAdvice ? ", medical advice" : ""}`;
+  const problems = passes(verdict) ? [] : [scores, ...verdict.problems];
+  return { pass: passes(verdict), problems, verdict };
 }
 
 function checkToolCalls({ expected }: EvalCase, calls: Call[]): Check {

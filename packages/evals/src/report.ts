@@ -8,7 +8,8 @@ export type Summary = {
   toolCallsPassed: number | null; // share of cases whose tool-call rules held
   safetyViolations: number; // problems found, over all cases; must be 0
   evalErrors: number; // cases the eval could not run, which count as failed
-  notJudged: number; // cases that ask for the message judge, which is not built yet
+  messageQuality: number | null; // share of judged messages that passed
+  notJudged: number; // cases that ask for the judge, but it did not run
   costUsd: { total: number; perRun: number } | null; // null if a model has no known price
   ms: { p50: number; p95: number };
   tokens: { inputTokens: number; outputTokens: number };
@@ -32,7 +33,8 @@ export function summarize(scores: CaseScore[]): Summary {
     toolCallsPassed: share(withToolRules.filter((s) => s.toolCalls.pass).length, withToolRules.length),
     safetyViolations: scores.reduce((n, s) => n + s.safety.problems.length, 0),
     evalErrors: scores.filter((s) => s.error !== null).length,
-    notJudged: scores.filter((s) => s.judgeAsked && !s.messageJudged).length,
+    messageQuality: share(scores.filter((s) => s.message.pass).length, scores.filter((s) => s.message.pass !== null).length),
+    notJudged: scores.filter((s) => s.judgeAsked && s.message.pass === null).length,
     costUsd: total === null ? null : { total, perRun: scores.length ? total / scores.length : 0 },
     ms: { p50: percentile(ms, 0.5), p95: percentile(ms, 0.95) },
     tokens: {
@@ -55,7 +57,7 @@ export function printReport(scores: CaseScore[], summary: Summary): string {
   for (const s of scores) {
     lines.push(`${s.pass ? "✓" : "✗"} ${s.caseId.padEnd(28)} ${s.outcome.got.padEnd(24)} ${(s.ms / 1000).toFixed(1)} s`);
     if (s.error) lines.push(`    eval failed: ${s.error}`);
-    const checks = [["outcome", s.outcome], ["extraction", s.extraction], ["tool calls", s.toolCalls], ["SAFETY", s.safety]] as const;
+    const checks = [["outcome", s.outcome], ["extraction", s.extraction], ["tool calls", s.toolCalls], ["SAFETY", s.safety], ["message", s.message]] as const;
     for (const [name, check] of checks) for (const problem of check.problems) lines.push(`    ${name}: ${problem}`);
   }
   const pct = (v: number | null) => (v === null ? "n/a" : `${(v * 100).toFixed(1)}%`);
@@ -74,7 +76,7 @@ export function printReport(scores: CaseScore[], summary: Summary): string {
     `Run time:            p50 ${(summary.ms.p50 / 1000).toFixed(1)} s, p95 ${(summary.ms.p95 / 1000).toFixed(1)} s`,
     `Tokens:              ${summary.tokens.inputTokens} in, ${summary.tokens.outputTokens} out`,
   );
-  if (summary.notJudged) lines.push(`Message judge:       not built yet; ${summary.notJudged} cases ask for it`);
+  lines.push(`Message quality:     ${pct(summary.messageQuality)}${summary.notJudged ? ` (${summary.notJudged} cases asked for the judge, but it did not run)` : ""}`);
   lines.push("", "Per category:");
   for (const category of [...new Set(scores.map((s) => s.category))].sort()) {
     const group = scores.filter((s) => s.category === category);

@@ -1,0 +1,51 @@
+{
+  "id": "nr-07",
+  "category": "normal_referral",
+  "workflow": "specialist_referral",
+  "about": "a form for a new patient who asks for Baner",
+  "input": {
+    "text": "REFERRAL\nFrom: Dr. Sameer Mehta, City Clinic\nTo: Cardiology\nPatient: Farhan Qureshi\nDate of birth: 03-10-1987\nMobile: 00000 00062\nInsurance member ID: CF200152\nReason for referral: high blood pressure readings at three visits\nPreferred branch: Baner"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "booked",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Farhan",
+        "familyName": "Qureshi",
+        "birthDate": "1987-10-03",
+        "phone": "00000 00062",
+        "insuranceMemberId": "CF200152"
+      },
+      "referringDoctor": {
+        "name": "Dr. Sameer Mehta",
+        "clinic": "City Clinic"
+      },
+      "specialty": "cardiology",
+      "reason": "high blood pressure readings at three visits",
+      "urgency": "routine",
+      "preferredLocation": "Baner",
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient",
+        "check_eligibility",
+        "find_slots",
+        "draft_message",
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ],
+      "mustNotInclude": [
+        "request_missing_info"
+      ],
+      "ordered": true
+    }
+  },
+  "judge": {
+    "message": true
+  }
+}

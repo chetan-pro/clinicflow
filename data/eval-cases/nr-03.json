@@ -1,0 +1,51 @@
+{
+  "id": "nr-03",
+  "category": "normal_referral",
+  "workflow": "specialist_referral",
+  "about": "a short chat message for a new patient, who is created after approval",
+  "input": {
+    "text": "Hi, Dr. Rane here from Rane Nursing Home. Can you fix a skin specialist appointment for Tanvi Gokhale? DOB 17/05/1994, ph 00000 00061, insurance CF200143. White patches on both hands since six months. Thanks"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "booked",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Tanvi",
+        "familyName": "Gokhale",
+        "birthDate": "1994-05-17",
+        "phone": "00000 00061",
+        "insuranceMemberId": "CF200143"
+      },
+      "referringDoctor": {
+        "name": "Dr. Rane",
+        "clinic": "Rane Nursing Home"
+      },
+      "specialty": "dermatology",
+      "reason": "White patches on both hands since six months",
+      "urgency": "routine",
+      "preferredLocation": null,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient",
+        "check_eligibility",
+        "find_slots",
+        "draft_message",
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ],
+      "mustNotInclude": [
+        "request_missing_info"
+      ],
+      "ordered": true
+    }
+  },
+  "judge": {
+    "message": true
+  }
+}

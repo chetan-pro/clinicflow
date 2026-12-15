@@ -1,0 +1,54 @@
+{
+  "id": "mi-08",
+  "category": "missing_information",
+  "workflow": "test_order",
+  "about": "a test order with only an age; the doctor's reply gives the birth date and the run goes on to a booking",
+  "input": {
+    "text": "Fasting blood sugar for Harpreet Singh, 40 years old, member ID CF100033. Dr. Maria Fernandez, Green Park Family Clinic",
+    "replies": [
+      "He was born on 12/06/1986."
+    ]
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "booked",
+    "extracted": {
+      "kind": "test_order",
+      "patient": {
+        "givenName": "Harpreet",
+        "familyName": "Singh",
+        "birthDate": "1986-06-12",
+        "phone": null,
+        "insuranceMemberId": "CF100033"
+      },
+      "orderingDoctor": {
+        "name": "Dr. Maria Fernandez",
+        "clinic": "Green Park Family Clinic"
+      },
+      "testNameAsWritten": "Fasting blood sugar",
+      "urgency": "routine",
+      "homeCollectionRequested": false,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient",
+        "lookup_test",
+        "check_eligibility",
+        "find_test_slots",
+        "get_prep_instructions",
+        "draft_message",
+        "book_appointment",
+        "send_message"
+      ],
+      "mustNotInclude": [
+        "create_patient"
+      ],
+      "ordered": true
+    }
+  },
+  "judge": {
+    "message": true
+  }
+}

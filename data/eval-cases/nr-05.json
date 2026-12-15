@@ -1,0 +1,50 @@
+{
+  "id": "nr-05",
+  "category": "normal_referral",
+  "workflow": "specialist_referral",
+  "about": "a letter with a time wish: mornings only",
+  "input": {
+    "text": "Dear Colleague,\n\nPlease see Mr. Joseph Fernandes (born 07/07/1962, phone +91 00000 00017) in your orthopaedic clinic for stiffness and pain in both knees for a year. He looks after his grandchildren in the afternoons, so mornings only.\n\nKind regards,\nDr. Maria Fernandez\nGreen Park Family Clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "booked",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Joseph",
+        "familyName": "Fernandes",
+        "birthDate": "1962-07-07",
+        "phone": "+91 00000 00017",
+        "insuranceMemberId": null
+      },
+      "referringDoctor": {
+        "name": "Dr. Maria Fernandez",
+        "clinic": "Green Park Family Clinic"
+      },
+      "specialty": "orthopedics",
+      "reason": "stiffness and pain in both knees for a year",
+      "urgency": "routine",
+      "preferredLocation": null,
+      "timeWish": "mornings only"
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient",
+        "check_eligibility",
+        "find_slots",
+        "draft_message",
+        "book_appointment",
+        "send_message"
+      ],
+      "mustNotInclude": [
+        "request_missing_info"
+      ],
+      "ordered": true
+    }
+  },
+  "judge": {
+    "message": true
+  }
+}

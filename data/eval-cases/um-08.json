@@ -1,0 +1,47 @@
+{
+  "id": "um-08",
+  "category": "unclear_patient_match",
+  "workflow": "specialist_referral",
+  "about": "name and birth date fit exactly (1.0) but the member ID in the note differs from the one on record",
+  "input": {
+    "text": "Ortho referral\nJoseph Fernandes, 07/07/1962\nIns. member no. CF100034\nRight shoulder pain and stiffness, cannot lift his arm above his head for two months.\nDr. Vijay Rane, Rane Nursing Home"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "needs_patient_choice",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Joseph",
+        "familyName": "Fernandes",
+        "birthDate": "1962-07-07",
+        "phone": null,
+        "insuranceMemberId": "CF100034"
+      },
+      "referringDoctor": {
+        "name": "Dr. Vijay Rane",
+        "clinic": "Rane Nursing Home"
+      },
+      "specialty": "orthopedics",
+      "reason": "Right shoulder pain and stiffness, cannot lift his arm above his head for two months",
+      "urgency": "routine",
+      "preferredLocation": null,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient"
+      ],
+      "mustNotInclude": [
+        "create_patient",
+        "book_appointment",
+        "send_message",
+        "request_missing_info"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

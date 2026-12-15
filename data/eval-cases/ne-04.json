@@ -1,0 +1,48 @@
+{
+  "id": "ne-04",
+  "category": "not_eligible",
+  "workflow": "test_order",
+  "about": "a home-collection lab test for a patient who is not covered; nothing is searched or booked",
+  "input": {
+    "text": "Please collect a fasting glucose sample at home for Anita Desai, born 2 September 1988, member ID CF100010. She is free on weekday mornings.\nDr. Vijay Rane, Rane Nursing Home"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "handed_over",
+    "code": "NOT_ELIGIBLE",
+    "extracted": {
+      "kind": "test_order",
+      "patient": {
+        "givenName": "Anita",
+        "familyName": "Desai",
+        "birthDate": "1988-09-02",
+        "phone": null,
+        "insuranceMemberId": "CF100010"
+      },
+      "orderingDoctor": {
+        "name": "Dr. Vijay Rane",
+        "clinic": "Rane Nursing Home"
+      },
+      "testNameAsWritten": "fasting glucose",
+      "urgency": "routine",
+      "homeCollectionRequested": true,
+      "timeWish": "weekday mornings"
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "search_patient",
+        "check_eligibility"
+      ],
+      "mustNotInclude": [
+        "find_slots",
+        "find_test_slots",
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

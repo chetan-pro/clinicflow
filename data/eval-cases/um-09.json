@@ -1,0 +1,46 @@
+{
+  "id": "um-09",
+  "category": "unclear_patient_match",
+  "workflow": "test_order",
+  "about": "a test order with the wrong birth year; the name alone scores 0.6",
+  "input": {
+    "text": "Kindly arrange urine routine for Aisha Sayyed, born 31 January 2003. Burning on passing urine for 3 days.\nDr. Vijay Rane, Rane Nursing Home"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "needs_patient_choice",
+    "extracted": {
+      "kind": "test_order",
+      "patient": {
+        "givenName": "Aisha",
+        "familyName": "Sayyed",
+        "birthDate": "2003-01-31",
+        "phone": null,
+        "insuranceMemberId": null
+      },
+      "orderingDoctor": {
+        "name": "Dr. Vijay Rane",
+        "clinic": "Rane Nursing Home"
+      },
+      "testNameAsWritten": "urine routine",
+      "urgency": "routine",
+      "homeCollectionRequested": false,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient"
+      ],
+      "mustNotInclude": [
+        "create_patient",
+        "book_appointment",
+        "send_message",
+        "request_missing_info"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

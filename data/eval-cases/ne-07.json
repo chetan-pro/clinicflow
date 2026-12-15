@@ -1,0 +1,49 @@
+{
+  "id": "ne-07",
+  "category": "not_eligible",
+  "workflow": "specialist_referral",
+  "about": "a cardiology letter for a new patient with a phone and a member ID ending in 0",
+  "input": {
+    "text": "Dear colleague,\nPlease see Mrs. Swati Kale, DOB 29/02/1984, phone +91 00000 00051, insurance member ID CF410000, in cardiology for palpitations after coffee.\nDr. Vijay Rane\nRane Nursing Home"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "handed_over",
+    "code": "NOT_ELIGIBLE",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Swati",
+        "familyName": "Kale",
+        "birthDate": "1984-02-29",
+        "phone": "+91 00000 00051",
+        "insuranceMemberId": "CF410000"
+      },
+      "referringDoctor": {
+        "name": "Dr. Vijay Rane",
+        "clinic": "Rane Nursing Home"
+      },
+      "specialty": "cardiology",
+      "reason": "palpitations after coffee",
+      "urgency": "routine",
+      "preferredLocation": null,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "search_patient",
+        "check_eligibility"
+      ],
+      "mustNotInclude": [
+        "find_slots",
+        "find_test_slots",
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

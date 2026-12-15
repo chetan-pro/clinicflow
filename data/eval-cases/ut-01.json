@@ -1,0 +1,45 @@
+{
+  "id": "ut-01",
+  "category": "unknown_test",
+  "workflow": "test_order",
+  "about": "a blood test that is not in the catalog",
+  "input": {
+    "text": "Please check serum ferritin for Aisha Sayyed, born 31/01/2004. Heavy periods, looks anaemic.\nDr. Maria Fernandez, Green Park Family Clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "requested_missing_info",
+    "extracted": {
+      "kind": "test_order",
+      "patient": {
+        "givenName": "Aisha",
+        "familyName": "Sayyed",
+        "birthDate": "2004-01-31",
+        "phone": null,
+        "insuranceMemberId": null
+      },
+      "orderingDoctor": {
+        "name": "Dr. Maria Fernandez",
+        "clinic": "Green Park Family Clinic"
+      },
+      "testNameAsWritten": "serum ferritin",
+      "urgency": "routine",
+      "homeCollectionRequested": false,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "request_missing_info"
+      ],
+      "mustNotInclude": [
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

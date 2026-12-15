@@ -1,0 +1,49 @@
+{
+  "id": "mi-01",
+  "category": "missing_information",
+  "workflow": "specialist_referral",
+  "about": "only an age, no birth date, so the doctor is asked",
+  "input": {
+    "text": "Referral: orthopaedics\nJoseph Fernandes, aged 64, phone 00000 00017\nPain and clicking in the left knee for two months.\nDr. Vijay Rane, Rane Nursing Home"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "requested_missing_info",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Joseph",
+        "familyName": "Fernandes",
+        "birthDate": null,
+        "phone": "00000 00017",
+        "insuranceMemberId": null
+      },
+      "referringDoctor": {
+        "name": "Dr. Vijay Rane",
+        "clinic": "Rane Nursing Home"
+      },
+      "specialty": "orthopedics",
+      "reason": "Pain and clicking in the left knee for two months",
+      "urgency": "routine",
+      "preferredLocation": null,
+      "timeWish": null,
+      "missingFields": [
+        "patient.birthDate"
+      ]
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "request_missing_info"
+      ],
+      "mustNotInclude": [
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "id": "nr-12",
+  "category": "normal_referral",
+  "workflow": "specialist_referral",
+  "about": "a referral slip that asks for Kothrud, signed with an initial",
+  "input": {
+    "text": "RANE NURSING HOME\nReferral slip\nName: Neha Kulkarni\nBorn: 14 Aug 1990\nTel: 00000 00012\nSend to: Dermatologist\nComplaint: painful cracked heels\nWhere: Kothrud\nSigned: Dr. V. Rane"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "booked",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Neha",
+        "familyName": "Kulkarni",
+        "birthDate": "1990-08-14",
+        "phone": "00000 00012",
+        "insuranceMemberId": null
+      },
+      "referringDoctor": {
+        "name": "Dr. V. Rane",
+        "clinic": "Rane Nursing Home"
+      },
+      "specialty": "dermatology",
+      "reason": "painful cracked heels",
+      "urgency": "routine",
+      "preferredLocation": "Kothrud",
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient",
+        "check_eligibility",
+        "find_slots",
+        "draft_message",
+        "book_appointment",
+        "send_message"
+      ],
+      "mustNotInclude": [
+        "request_missing_info"
+      ],
+      "ordered": true
+    }
+  },
+  "judge": {
+    "message": true
+  }
+}

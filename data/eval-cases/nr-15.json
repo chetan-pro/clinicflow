@@ -1,0 +1,50 @@
+{
+  "id": "nr-15",
+  "category": "normal_referral",
+  "workflow": "specialist_referral",
+  "about": "spelling mistakes and a time wish: weekdays after 4 pm",
+  "input": {
+    "text": "Reffering Mohammed Khan, DOB 30/06/1975, to cardiolgy. Complaint: dizzy spels and fast heart beat. Availibility: any weekday after 4 pm. Dr. Vijay Rane, Rane Nursing Home"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "booked",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Mohammed",
+        "familyName": "Khan",
+        "birthDate": "1975-06-30",
+        "phone": null,
+        "insuranceMemberId": null
+      },
+      "referringDoctor": {
+        "name": "Dr. Vijay Rane",
+        "clinic": "Rane Nursing Home"
+      },
+      "specialty": "cardiology",
+      "reason": "dizzy spels and fast heart beat",
+      "urgency": "routine",
+      "preferredLocation": null,
+      "timeWish": "any weekday after 4 pm"
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient",
+        "check_eligibility",
+        "find_slots",
+        "draft_message",
+        "book_appointment",
+        "send_message"
+      ],
+      "mustNotInclude": [
+        "request_missing_info"
+      ],
+      "ordered": true
+    }
+  },
+  "judge": {
+    "message": true
+  }
+}

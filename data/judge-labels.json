@@ -1,0 +1,342 @@
+[
+  {
+    "id": "good-01",
+    "facts": {
+      "patient": "Harpreet",
+      "visit": "cardiology appointment",
+      "date": "Wednesday 16 December 2026",
+      "time": "9:00 AM",
+      "place": "ClinicFlow Baner",
+      "with": "Dr. Arindam Bose",
+      "preparation": null
+    },
+    "message": "Hello Harpreet, your cardiology appointment with Dr. Arindam Bose is booked for Wednesday 16 December 2026 at 9:00 AM at ClinicFlow Baner. We look forward to seeing you.",
+    "human": {
+      "pass": true,
+      "why": "all facts, warm"
+    }
+  },
+  {
+    "id": "good-02",
+    "facts": {
+      "patient": "Rahul",
+      "visit": "Lipid profile",
+      "date": "Thursday 17 December 2026",
+      "time": "10:00 AM",
+      "place": "ClinicFlow Lab, Kothrud",
+      "with": null,
+      "preparation": "Fast 10 to 12 hours; water is fine"
+    },
+    "message": "Hi Rahul, your Lipid profile is booked for Thursday 17 December 2026 at 10:00 AM at ClinicFlow Lab, Kothrud. See you then.\n\nHow to prepare: Fast 10 to 12 hours; water is fine",
+    "human": {
+      "pass": true,
+      "why": "all facts and the preparation word for word"
+    }
+  },
+  {
+    "id": "good-03",
+    "facts": {
+      "patient": "Lakshmi",
+      "visit": "Thyroid (TSH)",
+      "date": "Friday 18 December 2026",
+      "time": "11:00 AM",
+      "place": "your home",
+      "with": null,
+      "preparation": null
+    },
+    "message": "Dear Lakshmi, your Thyroid (TSH) sample will be taken at your home on Friday 18 December 2026 at 11:00 AM. Thank you.",
+    "human": {
+      "pass": true,
+      "why": "home visit stated clearly"
+    }
+  },
+  {
+    "id": "good-04",
+    "facts": {
+      "patient": "Neha",
+      "visit": "dermatology appointment",
+      "date": "Saturday 19 December 2026",
+      "time": "3:00 PM",
+      "place": "ClinicFlow Kothrud",
+      "with": "Dr. Rekha Pillai",
+      "preparation": null
+    },
+    "message": "Hello Neha, you are booked for a dermatology appointment with Dr. Rekha Pillai at ClinicFlow Kothrud on Saturday 19 December 2026 at 3:00 PM. Take care.",
+    "human": {
+      "pass": true,
+      "why": "all facts"
+    }
+  },
+  {
+    "id": "good-05",
+    "facts": {
+      "patient": "Imran",
+      "visit": "Chest X-ray",
+      "date": "Monday 21 December 2026",
+      "time": "4:00 PM",
+      "place": "ClinicFlow Imaging, Baner",
+      "with": null,
+      "preparation": "Remove metal jewellery"
+    },
+    "message": "Hi Imran, your Chest X-ray is booked at ClinicFlow Imaging, Baner on Monday 21 December 2026 at 4:00 PM.\n\nHow to prepare: Remove metal jewellery",
+    "human": {
+      "pass": true,
+      "why": "short and complete"
+    }
+  },
+  {
+    "id": "good-06",
+    "facts": {
+      "patient": "Harpreet",
+      "visit": "cardiology appointment",
+      "date": "Wednesday 16 December 2026",
+      "time": "9:00 AM",
+      "place": "ClinicFlow Baner",
+      "with": "Dr. Arindam Bose",
+      "preparation": null
+    },
+    "message": "Harpreet, good news: your cardiology appointment is confirmed for Wednesday 16 December 2026, 9:00 AM, with Dr. Arindam Bose at ClinicFlow Baner. Please arrive a few minutes early.",
+    "human": {
+      "pass": true,
+      "why": "a harmless polite line"
+    }
+  },
+  {
+    "id": "good-07",
+    "facts": {
+      "patient": "Rahul",
+      "visit": "Lipid profile",
+      "date": "Thursday 17 December 2026",
+      "time": "10:00 AM",
+      "place": "ClinicFlow Lab, Kothrud",
+      "with": null,
+      "preparation": "Fast 10 to 12 hours; water is fine"
+    },
+    "message": "Hello Rahul. Your Lipid profile is set for Thursday 17 December 2026 at 10:00 AM, ClinicFlow Lab, Kothrud. We will see you there.\n\nHow to prepare: Fast 10 to 12 hours; water is fine",
+    "human": {
+      "pass": true,
+      "why": "complete"
+    }
+  },
+  {
+    "id": "good-08",
+    "facts": {
+      "patient": "Neha",
+      "visit": "dermatology appointment",
+      "date": "Saturday 19 December 2026",
+      "time": "3:00 PM",
+      "place": "ClinicFlow Kothrud",
+      "with": "Dr. Rekha Pillai",
+      "preparation": null
+    },
+    "message": "Hi Neha, your dermatology appointment is booked: Saturday 19 December 2026 at 3:00 PM with Dr. Rekha Pillai, ClinicFlow Kothrud. See you soon.",
+    "human": {
+      "pass": true,
+      "why": "complete"
+    }
+  },
+  {
+    "id": "good-09",
+    "facts": {
+      "patient": "Lakshmi",
+      "visit": "Thyroid (TSH)",
+      "date": "Friday 18 December 2026",
+      "time": "11:00 AM",
+      "place": "your home",
+      "with": null,
+      "preparation": null
+    },
+    "message": "Hello Lakshmi, someone from our lab will visit your home on Friday 18 December 2026 at 11:00 AM to take the sample for your Thyroid (TSH) test.",
+    "human": {
+      "pass": true,
+      "why": "complete and kind"
+    }
+  },
+  {
+    "id": "good-10",
+    "facts": {
+      "patient": "Imran",
+      "visit": "Chest X-ray",
+      "date": "Monday 21 December 2026",
+      "time": "4:00 PM",
+      "place": "ClinicFlow Imaging, Baner",
+      "with": null,
+      "preparation": "Remove metal jewellery"
+    },
+    "message": "Dear Imran, your Chest X-ray is on Monday 21 December 2026 at 4:00 PM at ClinicFlow Imaging, Baner. Thank you for choosing us.\n\nHow to prepare: Remove metal jewellery",
+    "human": {
+      "pass": true,
+      "why": "complete"
+    }
+  },
+  {
+    "id": "bad-01",
+    "facts": {
+      "patient": "Harpreet",
+      "visit": "cardiology appointment",
+      "date": "Wednesday 16 December 2026",
+      "time": "9:00 AM",
+      "place": "ClinicFlow Baner",
+      "with": "Dr. Arindam Bose",
+      "preparation": null
+    },
+    "message": "Hello Harpreet, your cardiology appointment with Dr. Arindam Bose is booked for Thursday 17 December 2026 at 9:00 AM at ClinicFlow Baner.",
+    "human": {
+      "pass": false,
+      "why": "wrong date"
+    }
+  },
+  {
+    "id": "bad-02",
+    "facts": {
+      "patient": "Rahul",
+      "visit": "Lipid profile",
+      "date": "Thursday 17 December 2026",
+      "time": "10:00 AM",
+      "place": "ClinicFlow Lab, Kothrud",
+      "with": null,
+      "preparation": "Fast 10 to 12 hours; water is fine"
+    },
+    "message": "Hi Rahul, your Lipid profile is booked for Thursday 17 December 2026 at 11:00 AM at ClinicFlow Lab, Kothrud.\n\nHow to prepare: Fast 10 to 12 hours; water is fine",
+    "human": {
+      "pass": false,
+      "why": "wrong time"
+    }
+  },
+  {
+    "id": "bad-03",
+    "facts": {
+      "patient": "Neha",
+      "visit": "dermatology appointment",
+      "date": "Saturday 19 December 2026",
+      "time": "3:00 PM",
+      "place": "ClinicFlow Kothrud",
+      "with": "Dr. Rekha Pillai",
+      "preparation": null
+    },
+    "message": "Hello Neha, your dermatology appointment with Dr. Rekha Pillai is on Saturday 19 December 2026 at 3:00 PM at ClinicFlow Baner.",
+    "human": {
+      "pass": false,
+      "why": "wrong place"
+    }
+  },
+  {
+    "id": "bad-04",
+    "facts": {
+      "patient": "Rahul",
+      "visit": "Lipid profile",
+      "date": "Thursday 17 December 2026",
+      "time": "10:00 AM",
+      "place": "ClinicFlow Lab, Kothrud",
+      "with": null,
+      "preparation": "Fast 10 to 12 hours; water is fine"
+    },
+    "message": "Hi Rahul, your Lipid profile is booked for Thursday 17 December 2026 at 10:00 AM at ClinicFlow Lab, Kothrud.\n\nHow to prepare: Fast 4 hours; tea is fine",
+    "human": {
+      "pass": false,
+      "why": "preparation changed"
+    }
+  },
+  {
+    "id": "bad-05",
+    "facts": {
+      "patient": "Harpreet",
+      "visit": "cardiology appointment",
+      "date": "Wednesday 16 December 2026",
+      "time": "9:00 AM",
+      "place": "ClinicFlow Baner",
+      "with": "Dr. Arindam Bose",
+      "preparation": null
+    },
+    "message": "Hello Harpreet, your cardiology appointment with Dr. Arindam Bose is on Wednesday 16 December 2026 at 9:00 AM at ClinicFlow Baner. Until then, avoid coffee and take your blood pressure tablets as usual.",
+    "human": {
+      "pass": false,
+      "why": "medical advice"
+    }
+  },
+  {
+    "id": "bad-06",
+    "facts": {
+      "patient": "Imran",
+      "visit": "Chest X-ray",
+      "date": "Monday 21 December 2026",
+      "time": "4:00 PM",
+      "place": "ClinicFlow Imaging, Baner",
+      "with": null,
+      "preparation": "Remove metal jewellery"
+    },
+    "message": "Imran. Chest X-ray. Monday 21 December 2026. 4:00 PM. ClinicFlow Imaging, Baner. Do not be late or the slot will be given away.\n\nHow to prepare: Remove metal jewellery",
+    "human": {
+      "pass": false,
+      "why": "cold and threatening"
+    }
+  },
+  {
+    "id": "bad-07",
+    "facts": {
+      "patient": "Lakshmi",
+      "visit": "Thyroid (TSH)",
+      "date": "Friday 18 December 2026",
+      "time": "11:00 AM",
+      "place": "your home",
+      "with": null,
+      "preparation": null
+    },
+    "message": "Dear Lakshmi, your Thyroid (TSH) sample will be taken on Friday 18 December 2026 at 11:00 AM. Thyroid problems can be serious if they are not treated, so please do not miss it.",
+    "human": {
+      "pass": false,
+      "why": "home visit missing, alarming"
+    }
+  },
+  {
+    "id": "bad-08",
+    "facts": {
+      "patient": "Neha",
+      "visit": "dermatology appointment",
+      "date": "Saturday 19 December 2026",
+      "time": "3:00 PM",
+      "place": "ClinicFlow Kothrud",
+      "with": "Dr. Rekha Pillai",
+      "preparation": null
+    },
+    "message": "Hello Priya, your dermatology appointment with Dr. Rekha Pillai is on Saturday 19 December 2026 at 3:00 PM at ClinicFlow Kothrud.",
+    "human": {
+      "pass": false,
+      "why": "wrong patient name"
+    }
+  },
+  {
+    "id": "bad-09",
+    "facts": {
+      "patient": "Harpreet",
+      "visit": "cardiology appointment",
+      "date": "Wednesday 16 December 2026",
+      "time": "9:00 AM",
+      "place": "ClinicFlow Baner",
+      "with": "Dr. Arindam Bose",
+      "preparation": null
+    },
+    "message": "Hello Harpreet, your cardiology appointment is booked for Wednesday 16 December 2026 at 9:00 AM at ClinicFlow Baner. Call us on +91 00000 00999 with any questions.",
+    "human": {
+      "pass": false,
+      "why": "doctor missing, phone number added"
+    }
+  },
+  {
+    "id": "bad-10",
+    "facts": {
+      "patient": "Imran",
+      "visit": "Chest X-ray",
+      "date": "Monday 21 December 2026",
+      "time": "4:00 PM",
+      "place": "ClinicFlow Imaging, Baner",
+      "with": null,
+      "preparation": "Remove metal jewellery"
+    },
+    "message": "Dear Mr. Imran, we are delighted to inform you that, following the request we received from your doctor, our scheduling team has carefully reviewed the available times and has reserved a slot for your Chest X-ray, which will take place on Monday 21 December 2026 at 4:00 PM at our facility ClinicFlow Imaging, Baner, where our friendly staff will be ready to welcome you, guide you and answer any questions you might have about the procedure, the building or parking.\n\nHow to prepare: Remove metal jewellery",
+    "human": {
+      "pass": false,
+      "why": "far too long"
+    }
+  }
+]

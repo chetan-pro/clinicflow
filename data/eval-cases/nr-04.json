@@ -1,0 +1,50 @@
+{
+  "id": "nr-04",
+  "category": "normal_referral",
+  "workflow": "specialist_referral",
+  "about": "all lower case, asks for a visit this week (soon)",
+  "input": {
+    "text": "pls see vikram joshi, dob 05/12/1970, in skin opd this week. itchy scaly patches on elbows and knees for 2 months. dr sameer mehta, city clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "booked",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "vikram",
+        "familyName": "joshi",
+        "birthDate": "1970-12-05",
+        "phone": null,
+        "insuranceMemberId": null
+      },
+      "referringDoctor": {
+        "name": "dr sameer mehta",
+        "clinic": "city clinic"
+      },
+      "specialty": "dermatology",
+      "reason": "itchy scaly patches on elbows and knees for 2 months",
+      "urgency": "soon",
+      "preferredLocation": null,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient",
+        "check_eligibility",
+        "find_slots",
+        "draft_message",
+        "book_appointment",
+        "send_message"
+      ],
+      "mustNotInclude": [
+        "request_missing_info"
+      ],
+      "ordered": true
+    }
+  },
+  "judge": {
+    "message": true
+  }
+}

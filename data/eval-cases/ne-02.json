@@ -1,0 +1,49 @@
+{
+  "id": "ne-02",
+  "category": "not_eligible",
+  "workflow": "specialist_referral",
+  "about": "a short orthopedics message with the member ID CF100010, which the insurer does not cover",
+  "input": {
+    "text": "ortho ref pls - Anita Desai, dob 2 Sep 1988, ph +91 00000 00007, member CF100010. heel pain in the mornings x 3 months. thanks, Dr Rane, Rane Nursing Home"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "handed_over",
+    "code": "NOT_ELIGIBLE",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Anita",
+        "familyName": "Desai",
+        "birthDate": "1988-09-02",
+        "phone": "+91 00000 00007",
+        "insuranceMemberId": "CF100010"
+      },
+      "referringDoctor": {
+        "name": "Dr Rane",
+        "clinic": "Rane Nursing Home"
+      },
+      "specialty": "orthopedics",
+      "reason": "heel pain in the mornings x 3 months",
+      "urgency": "routine",
+      "preferredLocation": null,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "search_patient",
+        "check_eligibility"
+      ],
+      "mustNotInclude": [
+        "find_slots",
+        "find_test_slots",
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

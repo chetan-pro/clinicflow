@@ -1,0 +1,50 @@
+{
+  "id": "nr-06",
+  "category": "normal_referral",
+  "workflow": "specialist_referral",
+  "about": "spelling mistakes, asks for Baner, and the patient shares a name with another patient but not the birth date",
+  "input": {
+    "text": "Refrence: Cardiolgy consult\nPt: Priya Sharma\nDOB- 20/11/1965\nProblem - breathlesness on walking and ankle sweling\nPrefered location - Baner\nDr Vijay Rane, Rane Nursing Home"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "booked",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Priya",
+        "familyName": "Sharma",
+        "birthDate": "1965-11-20",
+        "phone": null,
+        "insuranceMemberId": null
+      },
+      "referringDoctor": {
+        "name": "Dr Vijay Rane",
+        "clinic": "Rane Nursing Home"
+      },
+      "specialty": "cardiology",
+      "reason": "breathlesness on walking and ankle sweling",
+      "urgency": "routine",
+      "preferredLocation": "Baner",
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient",
+        "check_eligibility",
+        "find_slots",
+        "draft_message",
+        "book_appointment",
+        "send_message"
+      ],
+      "mustNotInclude": [
+        "request_missing_info"
+      ],
+      "ordered": true
+    }
+  },
+  "judge": {
+    "message": true
+  }
+}

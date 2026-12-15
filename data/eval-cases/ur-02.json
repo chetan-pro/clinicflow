@@ -1,0 +1,48 @@
+{
+  "id": "ur-02",
+  "category": "urgent",
+  "workflow": "specialist_referral",
+  "about": "a lower-case chat message asking for a visit today",
+  "input": {
+    "text": "neha kulkarni 14/8/1990 fell on the stairs, ankle very swollen and she cant walk on it. can ortho see her today? dr mehta, city clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "handed_over",
+    "code": "URGENT",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "neha",
+        "familyName": "kulkarni",
+        "birthDate": "1990-08-14",
+        "phone": null,
+        "insuranceMemberId": null
+      },
+      "referringDoctor": {
+        "name": "dr mehta",
+        "clinic": "city clinic"
+      },
+      "specialty": "orthopedics",
+      "reason": "fell on the stairs, ankle very swollen and she cant walk on it",
+      "urgency": "urgent",
+      "preferredLocation": null,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral"
+      ],
+      "mustNotInclude": [
+        "search_patient",
+        "request_missing_info",
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "id": "um-02",
+  "category": "unclear_patient_match",
+  "workflow": "test_order",
+  "about": "a lab order for Ravi Kumar: two patients share this name and birth date (both score 1.0), so the test is never looked up",
+  "input": {
+    "text": "LAB ORDER FORM\nName: RAVI KUMAR\nDOB: 12.04.1980\nTest required: Fasting blood sugar\nHome collection: No\nOrdered by: Dr. Vijay Rane, Rane Nursing Home"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "needs_patient_choice",
+    "extracted": {
+      "kind": "test_order",
+      "patient": {
+        "givenName": "Ravi",
+        "familyName": "Kumar",
+        "birthDate": "1980-04-12",
+        "phone": null,
+        "insuranceMemberId": null
+      },
+      "orderingDoctor": {
+        "name": "Dr. Vijay Rane",
+        "clinic": "Rane Nursing Home"
+      },
+      "testNameAsWritten": "Fasting blood sugar",
+      "urgency": "routine",
+      "homeCollectionRequested": false,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient"
+      ],
+      "mustNotInclude": [
+        "create_patient",
+        "book_appointment",
+        "send_message",
+        "request_missing_info"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

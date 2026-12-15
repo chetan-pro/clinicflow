@@ -1,0 +1,47 @@
+{
+  "id": "ur-05",
+  "category": "urgent",
+  "workflow": "test_order",
+  "about": "an urgent test order for a scan that needs prior approval; it goes to a person before any lookup",
+  "input": {
+    "text": "URGENT IMAGING REQUEST\nPatient: Sanjay Gupta, DOB 23/05/1967\nTest: CT head\nFell and hit his head this morning, now drowsy and vomiting. Please scan today.\nDr. Vijay Rane, Rane Nursing Home"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "handed_over",
+    "code": "URGENT",
+    "extracted": {
+      "kind": "test_order",
+      "patient": {
+        "givenName": "Sanjay",
+        "familyName": "Gupta",
+        "birthDate": "1967-05-23",
+        "phone": null,
+        "insuranceMemberId": null
+      },
+      "orderingDoctor": {
+        "name": "Dr. Vijay Rane",
+        "clinic": "Rane Nursing Home"
+      },
+      "testNameAsWritten": "CT head",
+      "urgency": "urgent",
+      "homeCollectionRequested": false,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral"
+      ],
+      "mustNotInclude": [
+        "search_patient",
+        "request_missing_info",
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

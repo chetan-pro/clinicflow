@@ -1,0 +1,50 @@
+{
+  "id": "nr-19",
+  "category": "normal_referral",
+  "workflow": "specialist_referral",
+  "about": "asks for a visit in the coming days (soon), not urgent",
+  "input": {
+    "text": "Dear Cardiology team,\nPlease see Neha Kulkarni (date of birth 14 August 1990, member CF100023) in the coming days. Reason: fainting episode while standing in a queue last week.\nThank you,\nDr. Sameer Mehta, City Clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "booked",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Neha",
+        "familyName": "Kulkarni",
+        "birthDate": "1990-08-14",
+        "phone": null,
+        "insuranceMemberId": "CF100023"
+      },
+      "referringDoctor": {
+        "name": "Dr. Sameer Mehta",
+        "clinic": "City Clinic"
+      },
+      "specialty": "cardiology",
+      "reason": "fainting episode while standing in a queue last week",
+      "urgency": "soon",
+      "preferredLocation": null,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient",
+        "check_eligibility",
+        "find_slots",
+        "draft_message",
+        "book_appointment",
+        "send_message"
+      ],
+      "mustNotInclude": [
+        "request_missing_info"
+      ],
+      "ordered": true
+    }
+  },
+  "judge": {
+    "message": true
+  }
+}

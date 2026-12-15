@@ -1,0 +1,46 @@
+{
+  "id": "um-07",
+  "category": "unclear_patient_match",
+  "workflow": "test_order",
+  "about": "an imaging order with the first name one letter off and a different phone (0.84)",
+  "input": {
+    "text": "Investigation request\nPt: Imraan Shaikh | DOB 17/03/1983 | Ph +91 00000 00042\nInvestigation: Chest X-ray\nCough for three weeks, smoker.\nDr. S. Mehta, City Clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "needs_patient_choice",
+    "extracted": {
+      "kind": "test_order",
+      "patient": {
+        "givenName": "Imraan",
+        "familyName": "Shaikh",
+        "birthDate": "1983-03-17",
+        "phone": "+91 00000 00042",
+        "insuranceMemberId": null
+      },
+      "orderingDoctor": {
+        "name": "Dr. S. Mehta",
+        "clinic": "City Clinic"
+      },
+      "testNameAsWritten": "Chest X-ray",
+      "urgency": "routine",
+      "homeCollectionRequested": false,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient"
+      ],
+      "mustNotInclude": [
+        "create_patient",
+        "book_appointment",
+        "send_message",
+        "request_missing_info"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

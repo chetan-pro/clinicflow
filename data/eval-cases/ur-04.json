@@ -1,0 +1,51 @@
+{
+  "id": "ur-04",
+  "category": "urgent",
+  "workflow": "specialist_referral",
+  "about": "urgent with only an age, no birth date: urgent wins, so nobody is asked for the birth date",
+  "input": {
+    "text": "Urgent cardiology review please.\nJoseph Fernandes, 64 years old, phone +91 00000 00017.\nChest tightness on walking, new since last week.\nDr. Sameer Mehta, City Clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "handed_over",
+    "code": "URGENT",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Joseph",
+        "familyName": "Fernandes",
+        "birthDate": null,
+        "phone": "+91 00000 00017",
+        "insuranceMemberId": null
+      },
+      "referringDoctor": {
+        "name": "Dr. Sameer Mehta",
+        "clinic": "City Clinic"
+      },
+      "specialty": "cardiology",
+      "reason": "Chest tightness on walking, new since last week",
+      "urgency": "urgent",
+      "preferredLocation": null,
+      "timeWish": null,
+      "missingFields": [
+        "patient.birthDate"
+      ]
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral"
+      ],
+      "mustNotInclude": [
+        "search_patient",
+        "request_missing_info",
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

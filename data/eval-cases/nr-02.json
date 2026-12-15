@@ -1,0 +1,50 @@
+{
+  "id": "nr-02",
+  "category": "normal_referral",
+  "workflow": "specialist_referral",
+  "about": "a filled-in form with a member ID and phone that match the record",
+  "input": {
+    "text": "GREEN PARK FAMILY CLINIC - REFERRAL FORM\nPatient name: Sunita Patil\nDOB: 15/01/1958\nContact: 00000 00006\nMember ID: CF100007\nSpecialty: Cardiology\nReason: irregular heartbeat noticed on a routine check\nUrgency: routine\nReferring doctor: Dr. Maria Fernandez"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "booked",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Sunita",
+        "familyName": "Patil",
+        "birthDate": "1958-01-15",
+        "phone": "00000 00006",
+        "insuranceMemberId": "CF100007"
+      },
+      "referringDoctor": {
+        "name": "Dr. Maria Fernandez",
+        "clinic": "Green Park Family Clinic"
+      },
+      "specialty": "cardiology",
+      "reason": "irregular heartbeat noticed on a routine check",
+      "urgency": "routine",
+      "preferredLocation": null,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient",
+        "check_eligibility",
+        "find_slots",
+        "draft_message",
+        "book_appointment",
+        "send_message"
+      ],
+      "mustNotInclude": [
+        "request_missing_info"
+      ],
+      "ordered": true
+    }
+  },
+  "judge": {
+    "message": true
+  }
+}

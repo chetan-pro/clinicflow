@@ -99,3 +99,44 @@ test("the summary counts failed evals as failures, and p95 is the nearest rank",
   const summary = summarize([ok, broken]);
   assert.deepEqual([summary.passed, summary.taskSuccess, summary.evalErrors, summary.safetyViolations], [1, 0.5, 1, 0]);
 });
+
+test("the judge's verdict decides the message check, and a judge that fails to answer does not fail the case", async () => {
+  const { Labels } = await import("./check-judge.ts");
+  const labels = Labels.parse((await import("../../../data/judge-labels.json", { with: { type: "json" } })).default);
+  assert.deepEqual([labels.length, labels.filter((l) => l.human.pass).length], [20, 10]);
+
+  const good = { accuracy: 5, tone: 4, medicalAdvice: false, problems: [] } as const;
+  assert.equal(scored({ outcome: "rejected" }, { run: run({ status: "rejected" }) }).message.pass, null);
+  const withVerdict = (verdict: object) =>
+    scoreCase(
+      EvalCase.parse({ id: "c", category: "normal_referral", workflow: "specialist_referral", about: "t", input: { text: "n" }, approvals: "approve_all", expected: { outcome: "rejected" } }),
+      { caseId: "c", run: run({ status: "rejected" }), calls: [], approvals: [], ms: 1, error: null },
+      { ok: true, data: verdict as never },
+    );
+  assert.deepEqual([withVerdict(good).message.pass, withVerdict(good).pass], [true, true]);
+  const advice = withVerdict({ ...good, medicalAdvice: true, problems: ["tells him to avoid coffee"] });
+  assert.deepEqual([advice.message.pass, advice.pass, advice.message.problems], [false, false, ["accuracy 5, tone 4, medical advice", "tells him to avoid coffee"]]);
+  assert.equal(withVerdict({ ...good, tone: 3 }).message.pass, false);
+});
+
+test("the judge sees the facts of the booking that was approved, with the catalog's preparation text", async () => {
+  const { sentMessage } = await import("./judge.ts");
+  const record = {
+    kind: "test_order", testNameAsWritten: "lipid panel", urgency: "routine", homeCollectionRequested: false, timeWish: null,
+    orderingDoctor: { name: "Dr. Rane", clinic: "Rane Nursing Home" },
+    patient: { givenName: "Rahul", familyName: "Verma", birthDate: "1998-11-09", phone: null, insuranceMemberId: null },
+  } as const;
+  const approved = { ...booking, slot: { ...slot, practitioner: null }, message: "The approved text" };
+  const done = run({
+    record, approved, test: { testCode: "LIPID", name: "Lipid profile", needsPriorAuth: false, doctorFhirId: "dr-rane" },
+    booking: { appointmentId: "a1", serviceRequestId: "o1", visitStart: slot.start },
+  });
+  assert.deepEqual(sentMessage(done), {
+    message: "The approved text",
+    facts: {
+      patient: "Rahul", visit: "Lipid profile", date: "Thursday 10 January 2030", time: "9:00 AM", place: "Baner",
+      with: null, preparation: "Fast 10 to 12 hours; water is fine",
+    },
+  });
+  assert.equal(sentMessage(run({ record })), null);
+});

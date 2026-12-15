@@ -20,7 +20,7 @@ Rules:
 - reason: the medical problem, copied from the note, without the request itself.
 - urgency: "urgent" if the note says urgent, emergency or today. "soon" if it asks for a visit within days or a week. Otherwise "routine". Judge by what the doctor asks for, not by how serious the symptoms sound.
 - testNameAsWritten: the complete test name as written, with the side of the body. If several tests are named, copy them all.
-- homeCollectionRequested: true only if the note asks for the sample to be taken at the patient's home.
+- homeCollectionRequested: true only if the note asks for the test to be done, or the sample taken, at the patient's home. Whether the test can be done there is checked later, not by you.
 - preferredLocation: the area or branch the note asks for.
 - timeWish: what the note says about the days or times that suit the patient, copied in its own words, such as "any weekday except Tuesday". How soon the visit is needed belongs in urgency, not here.`;
 

@@ -1,0 +1,51 @@
+{
+  "id": "to-12",
+  "category": "normal_test_order",
+  "workflow": "test_order",
+  "about": "the record has no member ID, but the note gives one",
+  "input": {
+    "text": "Arjun Reddy, 28/02/2001. Insurance card says CF100034. Please do a Full blood count, he looks pale.\nDr. Maria Fernandez, Green Park Family Clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "booked",
+    "extracted": {
+      "kind": "test_order",
+      "patient": {
+        "givenName": "Arjun",
+        "familyName": "Reddy",
+        "birthDate": "2001-02-28",
+        "phone": null,
+        "insuranceMemberId": "CF100034"
+      },
+      "orderingDoctor": {
+        "name": "Dr. Maria Fernandez",
+        "clinic": "Green Park Family Clinic"
+      },
+      "testNameAsWritten": "Full blood count",
+      "urgency": "routine",
+      "homeCollectionRequested": false,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient",
+        "lookup_test",
+        "check_eligibility",
+        "find_test_slots",
+        "get_prep_instructions",
+        "draft_message",
+        "book_appointment",
+        "send_message"
+      ],
+      "mustNotInclude": [
+        "request_missing_info"
+      ],
+      "ordered": true
+    }
+  },
+  "judge": {
+    "message": true
+  }
+}

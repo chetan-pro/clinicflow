@@ -1,0 +1,51 @@
+{
+  "id": "nr-17",
+  "category": "normal_referral",
+  "workflow": "specialist_referral",
+  "about": "a new-patient form, the patient is created after approval",
+  "input": {
+    "text": "NEW PATIENT REFERRAL\nName: Kedar Apte\nDate of birth: 14/09/1960\nPhone: +91 00000 00064\nInsurance member ID: CF200177\nDepartment: Orthopaedics\nReason: neck pain with tingling in the right hand\nReferred by: Dr. Vijay Rane, Rane Nursing Home"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "booked",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Kedar",
+        "familyName": "Apte",
+        "birthDate": "1960-09-14",
+        "phone": "+91 00000 00064",
+        "insuranceMemberId": "CF200177"
+      },
+      "referringDoctor": {
+        "name": "Dr. Vijay Rane",
+        "clinic": "Rane Nursing Home"
+      },
+      "specialty": "orthopedics",
+      "reason": "neck pain with tingling in the right hand",
+      "urgency": "routine",
+      "preferredLocation": null,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient",
+        "check_eligibility",
+        "find_slots",
+        "draft_message",
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ],
+      "mustNotInclude": [
+        "request_missing_info"
+      ],
+      "ordered": true
+    }
+  },
+  "judge": {
+    "message": true
+  }
+}

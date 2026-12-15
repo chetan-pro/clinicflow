@@ -30,7 +30,10 @@ It is built the way a production agent team would build it: tool calling inside 
   - [x] Runs, approvals and an append-only audit log in Postgres; queue and worker
   - [x] API and approval screen
 - [ ] Week 3: 120-case eval suite and the CI release gate
-  - [x] Eval runner and scorers (outcome, extraction, tool calls, safety, cost, run time), with 30 cases so far; checked with a stand-in model, not yet run with a real one
+  - [x] Eval runner and scorers (outcome, extraction, tool calls, safety, cost, run time)
+  - [x] 120 cases in 11 categories; all pass with a stand-in model that knows the answers, not yet run with a real one
+  - [x] Message judge from the other provider, with 20 hand-labelled messages to check it against (not yet run)
+  - [x] Release gate and GitHub Action (the paid part runs once keys are added to the repository)
 - [ ] Week 4: tracing, dashboard, online evals, 500-run replay, write-up
 
 ---
@@ -95,7 +98,11 @@ A GitHub Action blocks any pull request that, against the saved baseline:
 - raises cost per run by more than 20%, or
 - raises p95 latency by more than 25%.
 
-The case format and scoring rules are in [docs/technical-design.md](docs/technical-design.md#eval-case-format).
+Pull requests run a smoke set of 22 cases (two per category); main runs all 120. Even without API keys, every pull request runs all cases with a free stand-in model, which catches broken cases and broken code around the model.
+
+To turn on the paid part in your fork, add `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` as repository secrets, and `ANTHROPIC_MODEL_SMALL`, `ANTHROPIC_MODEL_LARGE`, `OPENAI_MODEL_SMALL` and `OPENAI_MODEL_LARGE` as repository variables.
+
+The case format, scoring, judge and gate rules are in [docs/technical-design.md](docs/technical-design.md#eval-case-format).
 
 ---
 
@@ -173,6 +180,9 @@ Postgres and Redis use these ports so they don't clash with copies you may alrea
 | `npm run worker` | Start the worker that runs the agent; needs `.env` and costs money for every note |
 | `npm run evals -- --stand-in` | Run the eval cases with a stand-in model that knows the answers; checks the eval itself, costs nothing |
 | `npm run evals` | Run the eval cases with the real model in `.env` (`-- --provider openai` for the other one); costs money |
+| `npm run judge:check` | Check the message judge against 20 hand-labelled messages; needs both providers' keys and costs money |
+| `npm run evals:gate -- <result.json>` | Compare an eval result with the baseline, as the GitHub Action does |
+| `npm run evals:baseline -- <result.json>` | Make a clean, committed result the new baseline of its provider |
 | `npm run try:extraction` | Read all 26 notes with a real model and compare with the correct answers; needs `.env` and costs money |
 | `npm run try:slots` | Let a real model choose slots for 6 wishes and check every one; needs `.env` and costs money |
 
@@ -206,6 +216,7 @@ clinicflow/
     wait-for-fhir.ts    waits until the FHIR server is ready
     seed-fhir.ts        loads the synthetic clinic
   docs/                 BRD, PRD, product spec, technical design
+  .github/workflows/    eval-gate.yml: tests and evals on every pull request
   docker-compose.yml    lets docker compose run from the root
 ```
 
@@ -216,7 +227,6 @@ clinicflow/
     telemetry/      OpenTelemetry setup and PII masking
   data/
     synthea/        generated patients
-  .github/workflows/eval-gate.yml
 ```
 
 ---

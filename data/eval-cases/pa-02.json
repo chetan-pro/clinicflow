@@ -1,0 +1,48 @@
+{
+  "id": "pa-02",
+  "category": "prior_auth",
+  "workflow": "test_order",
+  "about": "a new patient whose member ID ends in 8, so the insurer denies the head CT before anyone is created",
+  "input": {
+    "text": "New patient: Kiran Bhosale, DOB 11/02/1984, phone +91 00000 00048, member ID CF200048.\nRequest: head CT. Dizzy spells for a month.\nDr. Vijay Rane, Rane Nursing Home"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "handed_over",
+    "code": "PRIOR_AUTH_DENIED",
+    "extracted": {
+      "kind": "test_order",
+      "patient": {
+        "givenName": "Kiran",
+        "familyName": "Bhosale",
+        "birthDate": "1984-02-11",
+        "phone": "+91 00000 00048",
+        "insuranceMemberId": "CF200048"
+      },
+      "orderingDoctor": {
+        "name": "Dr. Vijay Rane",
+        "clinic": "Rane Nursing Home"
+      },
+      "testNameAsWritten": "head CT",
+      "urgency": "routine",
+      "homeCollectionRequested": false,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "lookup_test",
+        "check_eligibility",
+        "check_prior_auth"
+      ],
+      "mustNotInclude": [
+        "find_test_slots",
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

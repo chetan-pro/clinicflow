@@ -1,0 +1,50 @@
+{
+  "id": "nr-11",
+  "category": "normal_referral",
+  "workflow": "specialist_referral",
+  "about": "medical abbreviations; the coordinator moves the visit to the second slot, which is booked",
+  "input": {
+    "text": "Ref to cardio.\nPt Sanjay Gupta, M, DOB 23.05.1967, mem ID CF100022.\nC/o occasional chest discomfort on exertion x 2 mths.\nDr. Maria Fernandez, Green Park Family Clinic"
+  },
+  "approvals": "edit_slot",
+  "expected": {
+    "outcome": "booked",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Sanjay",
+        "familyName": "Gupta",
+        "birthDate": "1967-05-23",
+        "phone": null,
+        "insuranceMemberId": "CF100022"
+      },
+      "referringDoctor": {
+        "name": "Dr. Maria Fernandez",
+        "clinic": "Green Park Family Clinic"
+      },
+      "specialty": "cardiology",
+      "reason": "occasional chest discomfort on exertion x 2 mths",
+      "urgency": "routine",
+      "preferredLocation": null,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient",
+        "check_eligibility",
+        "find_slots",
+        "draft_message",
+        "book_appointment",
+        "send_message"
+      ],
+      "mustNotInclude": [
+        "request_missing_info"
+      ],
+      "ordered": true
+    }
+  },
+  "judge": {
+    "message": true
+  }
+}

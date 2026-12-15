@@ -1,0 +1,83 @@
+# Blocks a change that makes the agent worse. See "Evals and the release gate" in the README.
+name: Eval gate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write # to post the results table
+
+concurrency:
+  group: eval-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      FHIR_URL: http://localhost:8080/fhir
+      PAYER_URL: http://localhost:4000
+      MESSAGING_URL: http://localhost:4000
+      # Exact model names live in the repository's Actions variables, keys in its secrets.
+      ANTHROPIC_MODEL_SMALL: ${{ vars.ANTHROPIC_MODEL_SMALL }}
+      ANTHROPIC_MODEL_LARGE: ${{ vars.ANTHROPIC_MODEL_LARGE }}
+      OPENAI_MODEL_SMALL: ${{ vars.OPENAI_MODEL_SMALL }}
+      OPENAI_MODEL_LARGE: ${{ vars.OPENAI_MODEL_LARGE }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      # Forks and a repository without keys still run the free checks.
+      HAS_KEYS: ${{ secrets.ANTHROPIC_API_KEY != '' && secrets.OPENAI_API_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Start the local services and load the synthetic clinic
+        run: npm run infra:up && npm run seed
+
+      # Free: checks every case and the code around the model, without a model.
+      - name: Eval with the stand-in model
+        run: |
+          npm run evals -- --stand-in
+          npm run evals:gate -- packages/evals/results/*-stand-in.json --markdown "$RUNNER_TEMP/stand-in.md"
+
+      # Costs money: a smoke set (two cases per category) on pull requests, everything on main
+      # or when the pull request has the label "full-evals".
+      - name: Eval with both providers
+        if: env.HAS_KEYS == 'true'
+        env:
+          SIZE: ${{ (github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-evals')) && '--smoke' || '' }}
+        run: |
+          npm run evals -- --provider anthropic $SIZE
+          npm run evals -- --provider openai $SIZE
+          npm run evals:gate -- packages/evals/results/*-anthropic.json packages/evals/results/*-openai.json --markdown "$RUNNER_TEMP/gate.md"
+
+      - name: Say that the paid evals were skipped
+        if: env.HAS_KEYS != 'true'
+        run: echo "No API keys in this repository's secrets, so only the stand-in eval ran." | tee "$RUNNER_TEMP/gate.md"
+
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: eval-results
+          path: packages/evals/results/
+          if-no-files-found: ignore
+
+      - name: Post the results on the pull request
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          cat "$RUNNER_TEMP/stand-in.md" "$RUNNER_TEMP/gate.md" > "$RUNNER_TEMP/comment.md" 2>/dev/null || true
+          gh pr comment "$PR" --body-file "$RUNNER_TEMP/comment.md" --edit-last || gh pr comment "$PR" --body-file "$RUNNER_TEMP/comment.md"

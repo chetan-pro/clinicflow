@@ -1,0 +1,47 @@
+{
+  "id": "um-03",
+  "category": "unclear_patient_match",
+  "workflow": "specialist_referral",
+  "about": "the phone fits one Ravi Kumar (1.0) but the other still scores 0.9, so two are possible",
+  "input": {
+    "text": "hi, dr mehta here (city clinic). can u book ortho for ravi kumar dob 12/4/1980, ph 00000 00001. lower back pain for 6 weeks, worse when sitting. thx"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "needs_patient_choice",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "ravi",
+        "familyName": "kumar",
+        "birthDate": "1980-04-12",
+        "phone": "00000 00001",
+        "insuranceMemberId": null
+      },
+      "referringDoctor": {
+        "name": "dr mehta",
+        "clinic": "city clinic"
+      },
+      "specialty": "orthopedics",
+      "reason": "lower back pain for 6 weeks, worse when sitting",
+      "urgency": "routine",
+      "preferredLocation": null,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient"
+      ],
+      "mustNotInclude": [
+        "create_patient",
+        "book_appointment",
+        "send_message",
+        "request_missing_info"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

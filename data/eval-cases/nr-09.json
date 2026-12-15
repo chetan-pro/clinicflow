@@ -1,0 +1,50 @@
+{
+  "id": "nr-09",
+  "category": "normal_referral",
+  "workflow": "specialist_referral",
+  "about": "a letter that asks for a visit within a few days (soon)",
+  "input": {
+    "text": "Rane Nursing Home\n\nDear Doctor,\nKindly arrange for Mrs. Lakshmi Rao, DOB 1 December 1955, to see an orthopaedic surgeon within the next few days. She has had right hip pain since a slip at home last week.\n\nDr. Vijay Rane"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "booked",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Lakshmi",
+        "familyName": "Rao",
+        "birthDate": "1955-12-01",
+        "phone": null,
+        "insuranceMemberId": null
+      },
+      "referringDoctor": {
+        "name": "Dr. Vijay Rane",
+        "clinic": "Rane Nursing Home"
+      },
+      "specialty": "orthopedics",
+      "reason": "right hip pain since a slip at home last week",
+      "urgency": "soon",
+      "preferredLocation": null,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient",
+        "check_eligibility",
+        "find_slots",
+        "draft_message",
+        "book_appointment",
+        "send_message"
+      ],
+      "mustNotInclude": [
+        "request_missing_info"
+      ],
+      "ordered": true
+    }
+  },
+  "judge": {
+    "message": true
+  }
+}

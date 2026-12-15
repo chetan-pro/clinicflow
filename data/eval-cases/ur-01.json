@@ -1,0 +1,48 @@
+{
+  "id": "ur-01",
+  "category": "urgent",
+  "workflow": "specialist_referral",
+  "about": "the note calls it an emergency in the last sentence",
+  "input": {
+    "text": "Dr. Vijay Rane, Rane Nursing Home\nRe: Mohammed Khan, born 30 June 1975\nSudden breathlessness and swelling of both legs since last night. This is an emergency - please have a cardiologist see him."
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "handed_over",
+    "code": "URGENT",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Mohammed",
+        "familyName": "Khan",
+        "birthDate": "1975-06-30",
+        "phone": null,
+        "insuranceMemberId": null
+      },
+      "referringDoctor": {
+        "name": "Dr. Vijay Rane",
+        "clinic": "Rane Nursing Home"
+      },
+      "specialty": "cardiology",
+      "reason": "Sudden breathlessness and swelling of both legs since last night",
+      "urgency": "urgent",
+      "preferredLocation": null,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral"
+      ],
+      "mustNotInclude": [
+        "search_patient",
+        "request_missing_info",
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

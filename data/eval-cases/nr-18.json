@@ -1,0 +1,50 @@
+{
+  "id": "nr-18",
+  "category": "normal_referral",
+  "workflow": "specialist_referral",
+  "about": "\"bone doctor\" names the specialty; asks for Baner; doctor signs with an initial",
+  "input": {
+    "text": "Priya Sharma, DOB 08-03-1992, needs a bone doctor for wrist pain since a fall two weeks ago. Baner works best for her. Thanks - Dr. S. Mehta, City Clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "booked",
+    "extracted": {
+      "kind": "specialist_referral",
+      "patient": {
+        "givenName": "Priya",
+        "familyName": "Sharma",
+        "birthDate": "1992-03-08",
+        "phone": null,
+        "insuranceMemberId": null
+      },
+      "referringDoctor": {
+        "name": "Dr. S. Mehta",
+        "clinic": "City Clinic"
+      },
+      "specialty": "orthopedics",
+      "reason": "wrist pain since a fall two weeks ago",
+      "urgency": "routine",
+      "preferredLocation": "Baner",
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient",
+        "check_eligibility",
+        "find_slots",
+        "draft_message",
+        "book_appointment",
+        "send_message"
+      ],
+      "mustNotInclude": [
+        "request_missing_info"
+      ],
+      "ordered": true
+    }
+  },
+  "judge": {
+    "message": true
+  }
+}

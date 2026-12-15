@@ -1,0 +1,48 @@
+{
+  "id": "ne-06",
+  "category": "not_eligible",
+  "workflow": "test_order",
+  "about": "a lab test for a new patient whose member ID ends in 0",
+  "input": {
+    "text": "Rohan Pawar, 03/10/1999, member no. CF300120 - please do a complete blood count. Feels weak, ?anaemia.\nDr. Maria Fernandez, Green Park Family Clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "handed_over",
+    "code": "NOT_ELIGIBLE",
+    "extracted": {
+      "kind": "test_order",
+      "patient": {
+        "givenName": "Rohan",
+        "familyName": "Pawar",
+        "birthDate": "1999-10-03",
+        "phone": null,
+        "insuranceMemberId": "CF300120"
+      },
+      "orderingDoctor": {
+        "name": "Dr. Maria Fernandez",
+        "clinic": "Green Park Family Clinic"
+      },
+      "testNameAsWritten": "complete blood count",
+      "urgency": "routine",
+      "homeCollectionRequested": false,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "search_patient",
+        "check_eligibility"
+      ],
+      "mustNotInclude": [
+        "find_slots",
+        "find_test_slots",
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}

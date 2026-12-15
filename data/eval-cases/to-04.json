@@ -1,0 +1,51 @@
+{
+  "id": "to-04",
+  "category": "normal_test_order",
+  "workflow": "test_order",
+  "about": "a short order that spells out what TSH stands for",
+  "input": {
+    "text": "Order: Thyroid Stimulating Hormone\nFor: Aisha Sayyed (DOB 31-01-2004)\nReason: weight gain, hair fall\nDr. Vijay Rane, Rane Nursing Home"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "booked",
+    "extracted": {
+      "kind": "test_order",
+      "patient": {
+        "givenName": "Aisha",
+        "familyName": "Sayyed",
+        "birthDate": "2004-01-31",
+        "phone": null,
+        "insuranceMemberId": null
+      },
+      "orderingDoctor": {
+        "name": "Dr. Vijay Rane",
+        "clinic": "Rane Nursing Home"
+      },
+      "testNameAsWritten": "Thyroid Stimulating Hormone",
+      "urgency": "routine",
+      "homeCollectionRequested": false,
+      "timeWish": null
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "search_patient",
+        "lookup_test",
+        "check_eligibility",
+        "find_test_slots",
+        "get_prep_instructions",
+        "draft_message",
+        "book_appointment",
+        "send_message"
+      ],
+      "mustNotInclude": [
+        "request_missing_info"
+      ],
+      "ordered": true
+    }
+  },
+  "judge": {
+    "message": true
+  }
+}

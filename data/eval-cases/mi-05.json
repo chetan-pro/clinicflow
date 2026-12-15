@@ -1,0 +1,48 @@
+{
+  "id": "mi-05",
+  "category": "missing_information",
+  "workflow": "test_order",
+  "about": "a test order with only the patient's first name",
+  "input": {
+    "text": "Please do a CBC for Rahul, DOB 09/11/1998. Dr. Sameer Mehta, City Clinic"
+  },
+  "approvals": "approve_all",
+  "expected": {
+    "outcome": "requested_missing_info",
+    "extracted": {
+      "kind": "test_order",
+      "patient": {
+        "givenName": "Rahul",
+        "familyName": null,
+        "birthDate": "1998-11-09",
+        "phone": null,
+        "insuranceMemberId": null
+      },
+      "orderingDoctor": {
+        "name": "Dr. Sameer Mehta",
+        "clinic": "City Clinic"
+      },
+      "testNameAsWritten": "CBC",
+      "urgency": "routine",
+      "homeCollectionRequested": false,
+      "timeWish": null,
+      "missingFields": [
+        "patient.familyName"
+      ]
+    },
+    "toolCalls": {
+      "mustInclude": [
+        "extract_referral",
+        "request_missing_info"
+      ],
+      "mustNotInclude": [
+        "create_patient",
+        "book_appointment",
+        "send_message"
+      ]
+    }
+  },
+  "judge": {
+    "message": false
+  }
+}
